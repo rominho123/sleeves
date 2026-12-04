@@ -61,12 +61,6 @@ button,input,select{font:inherit;color:inherit}
 .prog i{position:absolute;left:0;top:8px;height:2px;width:0;background:#fff;border-radius:1px}
 .prog i::after{content:"";position:absolute;right:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#fff;opacity:0;transition:opacity .15s}
 .prog:hover i::after,.prog.on i::after{opacity:1}
-.vs{position:fixed;left:env(safe-area-inset-left);top:calc(72px + env(safe-area-inset-top));bottom:calc(150px + env(safe-area-inset-bottom));width:48px;z-index:30;touch-action:none;cursor:ns-resize;opacity:.45;transition:opacity .2s}
-.vs:hover,.vs.on{opacity:1}
-.vs::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:2px;background:#333;border-radius:1px}
-.vs .th{position:absolute;left:18px;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;pointer-events:none}
-.vs .bub{position:absolute;left:42px;margin-top:-15px;background:#1c1c1e;border:1px solid var(--line);color:#fff;font-size:13px;padding:5px 10px;border-radius:8px;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .15s;pointer-events:none}
-.vs.on .bub{opacity:1}
 #yt{position:fixed;left:-20px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
 @keyframes flip{from{transform:rotateY(-90deg);opacity:0}to{transform:none;opacity:1}}
 @media(max-width:600px){.card{grid-template-columns:1fr}}
@@ -92,7 +86,6 @@ button,input,select{font:inherit;color:inherit}
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
 <div class="np" id="np"></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
-<div class="vs" id="vs" aria-hidden="true"><div class="th" id="th"></div></div>
 <div id="yt"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 <script type="application/json" id="snapshot">[]</script>
@@ -153,7 +146,6 @@ function tick(now){
   if(!dragging){const k=reduce?60:120,c=2*Math.sqrt(k);vel+=(k*(target-pos)-c*vel)*dt;pos+=vel*dt;if(Math.abs(target-pos)<.0005&&Math.abs(vel)<.001){pos=target;vel=0}}
   layout();caption();
   if(player&&player.getDuration){const du=player.getDuration()||0,cu=player.getCurrentTime()||0;$('bar').style.width=du?(cu/du*100)+'%':'0';$('tc').textContent=fmt(cu);$('tl').textContent='-'+fmt(du-cu)}
-  {const f=list.length>1?Math.max(0,Math.min(1,pos/(list.length-1))):0;$('th').style.top=(f*100)+'%'}
   requestAnimationFrame(tick);
 }
 const go=n=>{target=Math.round(target)+n};
@@ -177,12 +169,6 @@ addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
   const m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1,PageUp:-10,PageDown:10}[e.key];
   if(m){e.preventDefault();go(m)}else if(e.key==='Home')target=0;else if(e.key==='End')target=list.length-1;
   else if(e.key==='Enter'){e.preventDefault();open(Math.round(pos))}else if(e.key===' '){e.preventDefault();toggle()}});
-/* left-side scrubber: drag top to bottom through the collection */
-const vs=$('vs');let vsOn=false;
-const vsAt=e=>{const r=vs.getBoundingClientRect();const f=Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));target=Math.round(f*(list.length-1))};
-vs.addEventListener('pointerdown',e=>{vsOn=true;vs.classList.add('on');vs.setPointerCapture(e.pointerId);vsAt(e)});
-vs.addEventListener('pointermove',e=>{if(vsOn)vsAt(e)});
-const vsEnd=()=>{vsOn=false;vs.classList.remove('on')};vs.addEventListener('pointerup',vsEnd);vs.addEventListener('pointercancel',vsEnd);
 /* track position: click or drag to skip within the track */
 const pg=$('prog');let pgOn=false;
 const pgAt=e=>{if(!player||!player.getDuration)return;const r=pg.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));player.seekTo(f*player.getDuration(),true)};
