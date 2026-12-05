@@ -11,7 +11,7 @@
 //   /login     sends the person to Discogs to approve Sleeves
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
-//   /covers    public: covers for the welcome screen (two picked records + 10 random pre-2005 ones)
+//   /covers    public: covers for the welcome screen (a fixed list of records from the collection)
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -127,13 +127,10 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
-// Welcome screen, before anyone signs in: two records from the owner's collection, then
-// 10 random collection records released before 2005 that have a cover (a new draw each day).
-// /covers?debug=1 says how the draw went.
-const WELCOME_PICKS = [28247968, 38552295]; // Artesano Titer / B22 "Space Metaphysics" (Mephis); Noboot "Call & Pulsate"
-const WELCOME_MORE = 10;
-// collection records released before 2005 (one left out on purpose)
-const WELCOME_POOL = [142, 2026, 5791, 7270, 9543, 11015, 16662, 22456, 24897, 35158, 40729, 48664, 51855, 54072, 57193, 57456, 61368, 62796, 73990, 80073, 93777, 94139, 98923, 99765, 111484, 117360, 128598, 128994, 134118, 135581, 141272, 145538, 154929, 155076, 159463, 161696, 174142, 181314, 182180, 206581, 233749, 240070, 248614, 257805, 260697, 261503, 263282, 293333, 293580, 318783, 321477, 327170, 331607, 331800, 333498, 339020, 339020, 351087, 354526, 359018, 360586, 368026, 395744, 399130, 400059, 513944, 516428, 665508, 858625, 1115384, 1186164, 1286650, 1294873, 1633748, 1647020, 1664956, 1760573, 2637151, 3486233, 3486233, 3573943, 3612016, 5025772, 5556470, 5797442, 5936135, 7794243, 11217030, 17648062, 27662769];
+// Welcome screen, before anyone signs in: these records from the owner's collection
+// (the ones that have a cover show). First: Artesano Titer / B22 "Space Metaphysics" (Mephis), Noboot "Call & Pulsate".
+// /covers?debug=1 says how Discogs answered.
+const WELCOME_PICKS = [28247968, 38552295, 5797442, 25085416, 37624605, 38782197, 31419086, 483191, 395744, 400059, 10112676, 1357346, 13597181, 32527449, 15173480, 33135999, 248614, 520066, 33135363, 26650580, 318783, 135581, 17648062];
 
 const artists = b => (b.artists || []).map(a => unesc(a.name).replace(/\s\(\d+\)$/, '')).join(', ');
 // Discogs sends some titles HTML-escaped ("Call &amp; Pulsate"); the app shows plain text.
@@ -159,16 +156,11 @@ async function covers(req, env) {
     } catch (e) { dbg.statuses.push('error'); return null; }
   };
 
-  const picks = (await Promise.all(WELCOME_PICKS.map(release))).filter(Boolean);
-  const pool = WELCOME_POOL.slice();
-  for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
-  const more = [];
-  for (let i = 0; i < pool.length && more.length < WELCOME_MORE && i < 40; i += 6)
-    more.push(...(await Promise.all(pool.slice(i, i + 6).map(release))).filter(Boolean));
-
-  const out = [...picks, ...more.slice(0, WELCOME_MORE)];
+  const out = [];
+  for (let i = 0; i < WELCOME_PICKS.length; i += 6)
+    out.push(...(await Promise.all(WELCOME_PICKS.slice(i, i + 6).map(release))).filter(Boolean));
   if (new URL(req.url).searchParams.get('debug')) { h.set('Cache-Control', 'no-store'); return new Response(JSON.stringify({ ...dbg, shown: out.length }, null, 2), { headers: h }); }
-  if (out.length > picks.length) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+  if (out.length) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return new Response(JSON.stringify(out), { headers: h });
 }
 
