@@ -144,13 +144,13 @@ function blank(title,artist){
 }
 /* welcome sleeves: records from the owner's collection. Their covers come from the helper's /covers;
    until then (or offline) they show as plain dark sleeves with the title typeset */
-const WELCOME=[[37105608, "Paz", "Arturo Hernzama, Lightmaker"], [38552295, "Call & Pulsate", "Noboot"], [5797442, "Beautiful Day", "House Of 909"], [25085416, "Waited Too Long EP", "Kizoku"], [37624605, "Moon Trippin Ep", "Marcos Coya"], [38782197, "Baby Dunit", "Housey Doingz"], [31419086, "REZ29twentynine", "Border Patrol"], [483191, "Orion", "Sunsetpeople"], [395744, "Dirty White", "Dapayk & Padberg"], [400059, "Stargate", "D_Formaz"], [10112676, "Prologue", "TC80, Etienne"], [1357346, "Spaced Out", "Leroc Sportif"], [13597181, "Kyoto Love EP", "Views"], [32527449, "Split Series", "Bossibility, Look Perry"], [15173480, "The Void Project V.P.002", "Alec Falconer / Bodin"], [33135999, "Enjoy Discipline", "Marlon Lopez Holden"], [451047, "How To Roll A Joint", "Judge Dreadd"], [248614, "Re:volt EP", "The Electric Press"], [520066, "Overclockers", "God's Uncle"], [33135363, "Bramosia Delle Cose Vietate", "Waveratio 618"], [26650580, "Alpha Wave TV", "Phil Moon"], [318783, "Navigation / Harijan", "Celestial"], [135581, "Ximenita", "Fets Glad"], [17648062, "Amael / Stone Age", "Lucien–N–Luciano And Pier Bucci"]];
+const WELCOME=[[37105608,"Paz","Arturo Hernzama, Lightmaker"],[38552295,"Call & Pulsate","Noboot"]];
 const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,format:'',label:'',genres:'',added:-i,img:''}));
+/* the helper's /covers sends the welcome records with their covers; they replace the plain sleeves */
 function welcomeCovers(){if(!HELPER)return;
   fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(cs=>{
-    const m=new Map(cs.map(c=>[c.wid??c.id,c.img]));if(!m.size)return;
-    samples.forEach(it=>{it.img=m.get(it.wid)||''});
-    const keep=samples.filter(it=>it.img);samples.splice(0,samples.length,...keep);
+    cs=(cs||[]).filter(c=>c&&c.img);if(!cs.length)return;
+    samples.splice(0,samples.length,...cs.map((c,i)=>({id:0,wid:c.id,title:c.title||'',artist:c.artist||'',year:0,format:'',label:'',genres:'',added:-i,img:c.img})));
     if(all===samples&&welcome()){rebuild();pos=target=Math.floor(list.length/2);idle=performance.now()}
   }).catch(()=>{})}
 const src=it=>it.img||it.fb||(it.fb=blank(it.title,it.artist));
