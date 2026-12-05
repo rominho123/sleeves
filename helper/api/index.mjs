@@ -11,6 +11,7 @@
 //   /login     sends the person to Discogs to approve Sleeves
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
+//   /covers    public: cover images of a few records from the owner's collection, for the welcome screen
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -126,6 +127,32 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
+// Records shown on the welcome screen, before anyone signs in (release ids from the owner's collection).
+const WELCOME = [37105608, 38552295, 5797442, 25085416, 37624605, 38782197, 31419086, 483191, 395744, 400059, 10112676, 1357346, 13597181, 32527449, 15173480, 33135999, 451047, 248614, 520066, 33135363, 26650580, 318783, 135581, 17648062];
+
+// /covers answers [{id, img}] for the welcome records that have a cover. It needs no sign-in:
+// release pages are public data, read with the app's own key. Vercel's CDN keeps the answer a day.
+async function covers(req, env) {
+  const h = cors(env);
+  h.set('Content-Type', 'application/json; charset=utf-8');
+  const auth = 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET;
+  const out = [];
+  for (let i = 0; i < WELCOME.length; i += 6) {
+    const batch = await Promise.all(WELCOME.slice(i, i + 6).map(async id => {
+      try {
+        const r = await fetch(API + '/releases/' + id, { headers: { Authorization: auth, 'User-Agent': UA } });
+        if (!r.ok) return null;
+        const j = await r.json();
+        const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
+        return im && im.uri ? { id, img: im.uri } : null;
+      } catch (e) { return null; }
+    }));
+    out.push(...batch.filter(Boolean));
+  }
+  if (out.length) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+  return new Response(JSON.stringify(out), { headers: h });
+}
+
 // --- temporary diagnostics: /diag shows how Discogs answers this Worker (no secrets in the output) ---
 async function diag(req, env) {
   const pick = h => Object.fromEntries([...h].filter(([k]) => /^(server|cf-ray|cf-mitigated|cf-cache-status|retry-after|x-discogs|content-type|set-cookie|ratelimit|x-ratelimit)/i.test(k)).map(([k, v]) => [k, k === 'set-cookie' ? v.slice(0, 60) : v]));
@@ -159,6 +186,7 @@ export default {
     const p = u.searchParams.get('__p') || u.pathname;
     try {
       if (p === '/diag') return await diag(req, env);
+      if (p === '/covers') return await covers(req, env);
       if (p === '/login') return await login(req, env);
       if (p === '/callback') return await callback(req, env);
       if (p.startsWith('/api/')) return await proxy(req, env);
