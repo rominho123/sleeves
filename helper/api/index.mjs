@@ -1,7 +1,8 @@
-// Sleeves sign-in helper: a Cloudflare Worker that runs "Connect with Discogs" (OAuth 1.0a).
+// Sleeves sign-in helper: a Vercel Function that runs "Connect with Discogs" (OAuth 1.0a).
 // It keeps the Discogs consumer secret off the public page and signs API calls for the app.
+// (It first ran on Cloudflare Workers, but Discogs throttles Workers' shared IPs with 429s.)
 //
-// Settings > Variables and Secrets on the Worker:
+// Vercel project > Settings > Environment Variables:
 //   DISCOGS_KEY     Consumer Key from discogs.com/settings/developers
 //   DISCOGS_SECRET  Consumer Secret (add it as a Secret)
 //   APP_URL         Where Sleeves lives, e.g. https://rominho123.github.io/sleeves/
@@ -57,7 +58,7 @@ function backToApp(env, params) {
 }
 
 async function login(req, env) {
-  const cb = new URL('/callback', req.url).toString();
+  const cb = new URL(req.url).origin + '/callback';
   const r = await fetch(API + '/oauth/request_token', {
     headers: {
       Authorization: oauthHeader(env, { oauth_callback: cb }),
@@ -65,6 +66,7 @@ async function login(req, env) {
       'User-Agent': UA,
     },
   });
+  if (r.status === 429) return backToApp(env, { dc_error: 'Discogs is busy right now (429). Try again in a minute.' });
   if (!r.ok) return backToApp(env, { dc_error: 'Discogs refused the app (' + r.status + '). Check the key and secret.' });
   const t = form(await r.text());
   // The request-token secret waits in a short-lived cookie on this Worker's domain until Discogs sends the person back.
@@ -79,6 +81,7 @@ async function login(req, env) {
 
 async function callback(req, env) {
   const q = new URL(req.url).searchParams;
+  q.delete('__p');
   const token = q.get('oauth_token'), verifier = q.get('oauth_verifier');
   if (!token || !verifier) return backToApp(env, { dc_error: 'Sign-in was cancelled.' });
   const m = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)rt=([^;]+)/);
@@ -110,7 +113,9 @@ async function proxy(req, env) {
   const [tok, sec] = (req.headers.get('X-Sleeves-Auth') || '').split(':');
   if (!tok || !sec) return new Response('Not signed in', { status: 401, headers: cors(env) });
   const u = new URL(req.url);
-  const r = await fetch(API + u.pathname.slice(4) + u.search, {
+  const path = u.searchParams.get('__p') || u.pathname;
+  u.searchParams.delete('__p');
+  const r = await fetch(API + path.slice(4) + u.search, {
     headers: { Authorization: oauthHeader(env, { oauth_token: tok }, sec), 'User-Agent': UA },
   });
   const h = cors(env);
@@ -121,10 +126,39 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
-export default {
-  async fetch(req, env) {
-    const p = new URL(req.url).pathname;
+// --- temporary diagnostics: /diag shows how Discogs answers this Worker (no secrets in the output) ---
+async function diag(req, env) {
+  const pick = h => Object.fromEntries([...h].filter(([k]) => /^(server|cf-ray|cf-mitigated|cf-cache-status|retry-after|x-discogs|content-type|set-cookie|ratelimit|x-ratelimit)/i.test(k)).map(([k, v]) => [k, k === 'set-cookie' ? v.slice(0, 60) : v]));
+  const tries = [
+    ['request_token signed (our UA)', API + '/oauth/request_token', { Authorization: oauthHeader(env, { oauth_callback: new URL(req.url).origin + '/callback' }), 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA }],
+    ['request_token unsigned', API + '/oauth/request_token', { 'User-Agent': UA }],
+    ['root, our UA', API + '/', { 'User-Agent': UA }],
+    ['root, no UA', API + '/', {}],
+    ['root, browser UA', API + '/', { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' }],
+    ['release 1, consumer key only', API + '/releases/1', { Authorization: 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET, 'User-Agent': UA }],
+    ['www.discogs.com', 'https://www.discogs.com/robots.txt', { 'User-Agent': UA }],
+  ];
+  const out = { when: new Date().toISOString(), keySet: !!env.DISCOGS_KEY, secretSet: !!env.DISCOGS_SECRET };
+  try { out.egress = (await (await fetch('https://cloudflare.com/cdn-cgi/trace')).text()).split('\n').filter(l => /^(ip|colo|loc|warp)=/.test(l)).join(' '); } catch (e) { out.egress = 'n/a'; }
+  out.results = [];
+  for (const [name, url, headers] of tries) {
     try {
+      const r = await fetch(url, { headers });
+      const body = (await r.text()).replace(/oauth_token_secret=[^&]+/, 'oauth_token_secret=…').slice(0, 300);
+      out.results.push({ name, status: r.status, headers: pick(r.headers), body });
+    } catch (e) { out.results.push({ name, error: String(e) }); }
+  }
+  return new Response(JSON.stringify(out, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
+export default {
+  async fetch(req) {
+    const env = globalThis.SLEEVES_TEST_ENV || process.env;
+    // vercel.json rewrites every route to this one function and passes the original path as __p
+    const u = new URL(req.url);
+    const p = u.searchParams.get('__p') || u.pathname;
+    try {
+      if (p === '/diag') return await diag(req, env);
       if (p === '/login') return await login(req, env);
       if (p === '/callback') return await callback(req, env);
       if (p.startsWith('/api/')) return await proxy(req, env);
