@@ -11,9 +11,7 @@
 //   /login     sends the person to Discogs to approve Sleeves
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
-//   /covers    public: covers for the welcome screen (two picked records + 10 random pre-2005 wantlist entries)
-//
-// Optional: WELCOME_USER  Discogs username whose wantlist fills the welcome screen
+//   /covers    public: covers for the welcome screen (two picked records + 10 random pre-2005 ones)
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -130,53 +128,47 @@ async function proxy(req, env) {
 }
 
 // Welcome screen, before anyone signs in: two records from the owner's collection, then
-// 10 random wantlist entries released before 2005 that have a cover (a new draw each day).
-// Set WELCOME_USER (the Discogs username) in Vercel and redeploy for the wantlist part.
-// /covers?debug=1 says how the wantlist read went.
+// 10 random collection records released before 2005 that have a cover (a new draw each day).
+// /covers?debug=1 says how the draw went.
 const WELCOME_PICKS = [28247968, 38552295]; // Artesano Titer / B22 "Space Metaphysics" (Mephis); Noboot "Call & Pulsate"
-const WELCOME_WANTS = 10, WELCOME_BEFORE = 2005;
-const WELCOME_SKIP = new Set([]); // wantlist release ids to leave out
+const WELCOME_MORE = 10;
+// collection records released before 2005 (one left out on purpose)
+const WELCOME_POOL = [142, 2026, 5791, 7270, 9543, 11015, 16662, 22456, 24897, 35158, 40729, 48664, 51855, 54072, 57193, 57456, 61368, 62796, 73990, 80073, 93777, 94139, 98923, 99765, 111484, 117360, 128598, 128994, 134118, 135581, 141272, 145538, 154929, 155076, 159463, 161696, 174142, 181314, 182180, 206581, 233749, 240070, 248614, 257805, 260697, 261503, 263282, 293333, 293580, 318783, 321477, 327170, 331607, 331800, 333498, 339020, 339020, 351087, 354526, 359018, 360586, 368026, 395744, 399130, 400059, 513944, 516428, 665508, 858625, 1115384, 1186164, 1286650, 1294873, 1633748, 1647020, 1664956, 1760573, 2637151, 3486233, 3486233, 3573943, 3612016, 5025772, 5556470, 5797442, 5936135, 7794243, 11217030, 17648062, 27662769];
 
 const artists = b => (b.artists || []).map(a => unesc(a.name).replace(/\s\(\d+\)$/, '')).join(', ');
 // Discogs sends some titles HTML-escaped ("Call &amp; Pulsate"); the app shows plain text.
 const unesc = s => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]);
 const realImg = u => (u && !/spacer\.gif/.test(u) ? u : '');
 
-// /covers answers [{id, img, title, artist}], all public data read with the app's own key.
+// /covers answers [{id, img, title, artist}], all public release data read with the app's own key.
 // Vercel's CDN keeps the answer a day.
 async function covers(req, env) {
   const h = cors(env);
   h.set('Content-Type', 'application/json; charset=utf-8');
   const headers = { Authorization: 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET, 'User-Agent': UA };
-  const dbg = { user: env.WELCOME_USER ? 'set' : 'missing', pages: [] };
-  const get = async path => {
-    try { const r = await fetch(API + path, { headers }); if (path.includes('/wants')) dbg.pages.push(r.status); return r.ok ? await r.json() : null; }
-    catch (e) { dbg.pages.push('error'); return null; }
+  const dbg = { statuses: [] };
+  const release = async id => {
+    try {
+      const r = await fetch(API + '/releases/' + id, { headers });
+      dbg.statuses.push(r.status);
+      if (!r.ok) return null;
+      const j = await r.json();
+      const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
+      const img = realImg(im && im.uri);
+      return img ? { id: j.id, img, title: unesc(j.title), artist: artists(j) } : null;
+    } catch (e) { dbg.statuses.push('error'); return null; }
   };
 
-  const picks = (await Promise.all(WELCOME_PICKS.map(id => get('/releases/' + id)))).filter(Boolean).map(j => {
-    const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
-    return { id: j.id, img: realImg(im && im.uri), title: unesc(j.title), artist: artists(j) };
-  });
-
-  const pool = [];
-  if (env.WELCOME_USER) {
-    for (let page = 1; page <= 10; page++) {
-      const j = await get(`/users/${enc(env.WELCOME_USER)}/wants?per_page=100&page=${page}`);
-      if (!j) break;
-      for (const w of j.wants || []) {
-        const b = w.basic_information || {}, img = realImg(b.cover_image), id = b.id || w.id;
-        if (img && b.year && b.year < WELCOME_BEFORE && !WELCOME_SKIP.has(id)) pool.push({ id, img, title: unesc(b.title), artist: artists(b) });
-      }
-      if (page >= ((j.pagination || {}).pages || 1)) break;
-    }
-  }
+  const picks = (await Promise.all(WELCOME_PICKS.map(release))).filter(Boolean);
+  const pool = WELCOME_POOL.slice();
   for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
-  dbg.matching = pool.length;
+  const more = [];
+  for (let i = 0; i < pool.length && more.length < WELCOME_MORE && i < 40; i += 6)
+    more.push(...(await Promise.all(pool.slice(i, i + 6).map(release))).filter(Boolean));
 
-  const out = [...picks, ...pool.slice(0, WELCOME_WANTS)].filter(x => x.img);
+  const out = [...picks, ...more.slice(0, WELCOME_MORE)];
   if (new URL(req.url).searchParams.get('debug')) { h.set('Cache-Control', 'no-store'); return new Response(JSON.stringify({ ...dbg, shown: out.length }, null, 2), { headers: h }); }
-  if (pool.length || !env.WELCOME_USER) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+  if (out.length > picks.length) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return new Response(JSON.stringify(out), { headers: h });
 }
 
