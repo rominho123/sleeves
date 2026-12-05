@@ -182,6 +182,8 @@ pg.addEventListener('pointermove',e=>{if(pgOn)pgAt(e)});
 const pgEnd=()=>{pgOn=false;pg.classList.remove('on')};pg.addEventListener('pointerup',pgEnd);pg.addEventListener('pointercancel',pgEnd);
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 $('menu').onclick=()=>{const on=$('pan').classList.toggle('on');$('menu').setAttribute('aria-expanded',on)};
+/* a tap anywhere outside the menu box closes it */
+document.addEventListener('pointerdown',e=>{const pan=$('pan');if(pan.classList.contains('on')&&!pan.contains(e.target)&&!$('menu').contains(e.target)){pan.classList.remove('on');$('menu').setAttribute('aria-expanded',false)}},true);
 
 /* player: plays the YouTube videos Discogs lists for a release */
 let errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,playing=false;
