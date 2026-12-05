@@ -11,7 +11,7 @@
 //   /login     sends the person to Discogs to approve Sleeves
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
-//   /covers    public: covers for the welcome screen (two picked records + old wantlist entries)
+//   /covers    public: covers for the welcome screen (two picked records + 10 random pre-2005 wantlist entries)
 //
 // Optional: WELCOME_USER  Discogs username whose wantlist fills the welcome screen
 
@@ -129,11 +129,13 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
-// Welcome screen, before anyone signs in: two records from the owner's collection, then the
-// newest wantlist entries released in 2005 or earlier. Set WELCOME_USER (the Discogs username)
-// in Vercel for the wantlist part; without it only the two records show.
-const WELCOME_PICKS = [37105608, 38552295]; // Arturo Hernzama, Lightmaker "Paz" (Mephis); Noboot "Call & Pulsate"
-const WELCOME_WANTS = 14, WELCOME_MAX_YEAR = 2005;
+// Welcome screen, before anyone signs in: two records from the owner's collection, then
+// 10 random wantlist entries released before 2005 that have a cover (a new draw each day).
+// Set WELCOME_USER (the Discogs username) in Vercel and redeploy for the wantlist part.
+// /covers?debug=1 says how the wantlist read went.
+const WELCOME_PICKS = [28247968, 38552295]; // Artesano Titer / B22 "Space Metaphysics" (Mephis); Noboot "Call & Pulsate"
+const WELCOME_WANTS = 10, WELCOME_BEFORE = 2005;
+const WELCOME_SKIP = new Set([]); // wantlist release ids to leave out
 
 const artists = b => (b.artists || []).map(a => a.name.replace(/\s\(\d+\)$/, '')).join(', ');
 const realImg = u => (u && !/spacer\.gif/.test(u) ? u : '');
@@ -144,29 +146,35 @@ async function covers(req, env) {
   const h = cors(env);
   h.set('Content-Type', 'application/json; charset=utf-8');
   const headers = { Authorization: 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET, 'User-Agent': UA };
-  const get = async path => { try { const r = await fetch(API + path, { headers }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  const dbg = { user: env.WELCOME_USER ? 'set' : 'missing', pages: [] };
+  const get = async path => {
+    try { const r = await fetch(API + path, { headers }); if (path.includes('/wants')) dbg.pages.push(r.status); return r.ok ? await r.json() : null; }
+    catch (e) { dbg.pages.push('error'); return null; }
+  };
 
   const picks = (await Promise.all(WELCOME_PICKS.map(id => get('/releases/' + id)))).filter(Boolean).map(j => {
     const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
     return { id: j.id, img: realImg(im && im.uri), title: j.title || '', artist: artists(j) };
   });
 
-  const wants = [];
+  const pool = [];
   if (env.WELCOME_USER) {
-    for (let page = 1; page <= 5 && wants.length < WELCOME_WANTS; page++) {
-      const j = await get(`/users/${enc(env.WELCOME_USER)}/wants?per_page=100&page=${page}&sort=added&sort_order=desc`);
+    for (let page = 1; page <= 10; page++) {
+      const j = await get(`/users/${enc(env.WELCOME_USER)}/wants?per_page=100&page=${page}`);
       if (!j) break;
       for (const w of j.wants || []) {
-        const b = w.basic_information || {}, img = realImg(b.cover_image);
-        if (img && b.year && b.year <= WELCOME_MAX_YEAR && wants.length < WELCOME_WANTS)
-          wants.push({ id: b.id || w.id, img, title: b.title || '', artist: artists(b) });
+        const b = w.basic_information || {}, img = realImg(b.cover_image), id = b.id || w.id;
+        if (img && b.year && b.year < WELCOME_BEFORE && !WELCOME_SKIP.has(id)) pool.push({ id, img, title: b.title || '', artist: artists(b) });
       }
       if (page >= ((j.pagination || {}).pages || 1)) break;
     }
   }
+  for (let i = pool.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [pool[i], pool[k]] = [pool[k], pool[i]]; }
+  dbg.matching = pool.length;
 
-  const out = [...picks, ...wants].filter(x => x.img);
-  if (out.length > picks.length || !env.WELCOME_USER) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+  const out = [...picks, ...pool.slice(0, WELCOME_WANTS)].filter(x => x.img);
+  if (new URL(req.url).searchParams.get('debug')) return new Response(JSON.stringify({ ...dbg, shown: out.length }, null, 2), { headers: h });
+  if (pool.length || !env.WELCOME_USER) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return new Response(JSON.stringify(out), { headers: h });
 }
 
