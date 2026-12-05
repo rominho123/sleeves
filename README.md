@@ -8,11 +8,10 @@ I'm back to using my old iPod, and I love the way it shows my music library. I w
 
 ## Set up
 
-1. Create a token on Discogs: Settings > Developers > Generate new token.
-2. In Sleeves, tap ⋯, enter your username and token, then tap Load.
-3. On iPhone, tap Share > Add to Home Screen.
+1. In Sleeves, tap ⋯, then Connect with Discogs, and sign in to Discogs as usual.
+2. On iPhone, tap Share > Add to Home Screen.
 
-Your token only goes to Discogs.
+Prefer a personal token? Create one on Discogs (Settings > Developers > Generate new token), then enter your username and token under ⋯ and tap Load.
 
 Enjoy!
 

@@ -1,0 +1,137 @@
+// Sleeves sign-in helper: a Cloudflare Worker that runs "Connect with Discogs" (OAuth 1.0a).
+// It keeps the Discogs consumer secret off the public page and signs API calls for the app.
+//
+// Settings > Variables and Secrets on the Worker:
+//   DISCOGS_KEY     Consumer Key from discogs.com/settings/developers
+//   DISCOGS_SECRET  Consumer Secret (add it as a Secret)
+//   APP_URL         Where Sleeves lives, e.g. https://rominho123.github.io/sleeves/
+//
+// Routes:
+//   /login     sends the person to Discogs to approve Sleeves
+//   /callback  Discogs sends them back here; we hand Sleeves its access token
+//   /api/...   proxies GET requests to api.discogs.com, signed for that person
+
+const API = 'https://api.discogs.com';
+const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
+
+const enc = encodeURIComponent;
+const nonce = () => crypto.randomUUID().replace(/-/g, '');
+
+// PLAINTEXT signatures are allowed by Discogs over HTTPS: "consumer_secret&token_secret".
+function oauthHeader(env, extra = {}, tokenSecret = '') {
+  const p = {
+    oauth_consumer_key: env.DISCOGS_KEY,
+    oauth_nonce: nonce(),
+    oauth_signature_method: 'PLAINTEXT',
+    oauth_timestamp: String(Math.floor(Date.now() / 1000)),
+    oauth_version: '1.0',
+    ...extra,
+    oauth_signature: enc(env.DISCOGS_SECRET) + '&' + enc(tokenSecret),
+  };
+  return 'OAuth ' + Object.entries(p).map(([k, v]) => `${k}="${k === 'oauth_signature' ? v : enc(v)}"`).join(', ');
+}
+
+const form = t => Object.fromEntries(new URLSearchParams(t));
+
+function appUrl(env) {
+  return new URL(env.APP_URL);
+}
+
+function cors(env, h = new Headers()) {
+  h.set('Access-Control-Allow-Origin', appUrl(env).origin);
+  h.set('Access-Control-Allow-Headers', 'X-Sleeves-Auth');
+  h.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  h.set('Access-Control-Expose-Headers', 'X-Discogs-Ratelimit, X-Discogs-Ratelimit-Remaining');
+  h.set('Vary', 'Origin');
+  return h;
+}
+
+// Send the person back to Sleeves with a result in the URL fragment (never sent to any server).
+function backToApp(env, params) {
+  const u = appUrl(env);
+  u.hash = new URLSearchParams(params).toString();
+  return new Response(null, {
+    status: 302,
+    headers: { Location: u.toString(), 'Set-Cookie': 'rt=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax' },
+  });
+}
+
+async function login(req, env) {
+  const cb = new URL('/callback', req.url).toString();
+  const r = await fetch(API + '/oauth/request_token', {
+    headers: {
+      Authorization: oauthHeader(env, { oauth_callback: cb }),
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': UA,
+    },
+  });
+  if (!r.ok) return backToApp(env, { dc_error: 'Discogs refused the app (' + r.status + '). Check the key and secret.' });
+  const t = form(await r.text());
+  // The request-token secret waits in a short-lived cookie on this Worker's domain until Discogs sends the person back.
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: 'https://www.discogs.com/oauth/authorize?oauth_token=' + enc(t.oauth_token),
+      'Set-Cookie': `rt=${enc(t.oauth_token + ':' + t.oauth_token_secret)}; Path=/; Max-Age=900; HttpOnly; Secure; SameSite=Lax`,
+    },
+  });
+}
+
+async function callback(req, env) {
+  const q = new URL(req.url).searchParams;
+  const token = q.get('oauth_token'), verifier = q.get('oauth_verifier');
+  if (!token || !verifier) return backToApp(env, { dc_error: 'Sign-in was cancelled.' });
+  const m = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)rt=([^;]+)/);
+  const [ck, secret] = m ? decodeURIComponent(m[1]).split(':') : [];
+  if (ck !== token) return backToApp(env, { dc_error: 'Sign-in took too long. Please try again.' });
+
+  const r = await fetch(API + '/oauth/access_token', {
+    method: 'POST',
+    headers: {
+      Authorization: oauthHeader(env, { oauth_token: token, oauth_verifier: verifier }, secret),
+      'Content-Type': 'application/x-www-form-urlencoded',
+      'User-Agent': UA,
+    },
+  });
+  if (!r.ok) return backToApp(env, { dc_error: 'Discogs didn’t confirm the sign-in (' + r.status + ').' });
+  const a = form(await r.text());
+
+  const me = await fetch(API + '/oauth/identity', {
+    headers: { Authorization: oauthHeader(env, { oauth_token: a.oauth_token }, a.oauth_token_secret), 'User-Agent': UA },
+  });
+  const who = me.ok ? await me.json() : {};
+  // The access token is useless without the consumer secret, which never leaves this Worker.
+  return backToApp(env, { dc: a.oauth_token + ':' + a.oauth_token_secret, dc_user: who.username || '' });
+}
+
+async function proxy(req, env) {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
+  if (req.method !== 'GET') return new Response('Only GET', { status: 405, headers: cors(env) });
+  const [tok, sec] = (req.headers.get('X-Sleeves-Auth') || '').split(':');
+  if (!tok || !sec) return new Response('Not signed in', { status: 401, headers: cors(env) });
+  const u = new URL(req.url);
+  const r = await fetch(API + u.pathname.slice(4) + u.search, {
+    headers: { Authorization: oauthHeader(env, { oauth_token: tok }, sec), 'User-Agent': UA },
+  });
+  const h = cors(env);
+  for (const k of ['Content-Type', 'X-Discogs-Ratelimit', 'X-Discogs-Ratelimit-Remaining']) {
+    const v = r.headers.get(k);
+    if (v) h.set(k, v);
+  }
+  return new Response(r.body, { status: r.status, headers: h });
+}
+
+export default {
+  async fetch(req, env) {
+    const p = new URL(req.url).pathname;
+    try {
+      if (p === '/login') return await login(req, env);
+      if (p === '/callback') return await callback(req, env);
+      if (p.startsWith('/api/')) return await proxy(req, env);
+      return new Response('Sleeves sign-in helper is running.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    } catch (e) {
+      if (p.startsWith('/api/')) return new Response('Helper error', { status: 502, headers: cors(env) });
+      return backToApp(env, { dc_error: 'Something went wrong signing in.' });
+    }
+  },
+};
