@@ -130,7 +130,7 @@ async function proxy(req, env) {
 // Welcome screen, before anyone signs in: these records from the owner's collection
 // (the ones that have a cover show). First: Artesano Titer / B22 "Space Metaphysics" (Mephis), Noboot "Call & Pulsate".
 // /covers?debug=1 says how Discogs answered.
-const WELCOME_PICKS = [28247968, 38552295, 25085416, 37624605, 38782197, 31419086, 483191, 395744, 400059, 10112676, 1357346, 13597181, 32527449, 15173480, 33135999, 248614, 520066, 33135363, 26650580, 318783, 135581, 17648062];
+const WELCOME_PICKS = [28247968, 38552295, 25085416, 37624605, 38782197, 31419086, 1357346, 13597181, 32527449, 15173480, 33135999, 248614, 33135363, 26650580, 318783, 135581, 17648062];
 
 const artists = b => (b.artists || []).map(a => unesc(a.name).replace(/\s\(\d+\)$/, '')).join(', ');
 // Discogs sends some titles HTML-escaped ("Call &amp; Pulsate"); the app shows plain text.

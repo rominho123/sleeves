@@ -144,14 +144,16 @@ function blank(title,artist){
 }
 /* welcome sleeves: records from the owner's collection. Their covers come from the helper's /covers;
    until then (or offline) they show as plain dark sleeves with the title typeset */
-const WELCOME=[[28247968,"Space Metaphysics","Artesano Titer / B22"],[38552295,"Call & Pulsate","Noboot"]];
+const WELCOME=[[38782197,"Baby Dunit","Housey Doingz"],[28247968,"Space Metaphysics","Artesano Titer / B22"],[38552295,"Call & Pulsate","Noboot"]];
 const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,format:'',label:'',genres:'',added:-i,img:''}));
 /* the helper's /covers sends the welcome records with their covers; they replace the plain sleeves */
+/* the welcome screen opens on this record */
+const FIRST=38782197,firstAt=()=>{const i=list.findIndex(it=>it.wid===FIRST);return i<0?Math.floor(list.length/2):i};
 function welcomeCovers(){if(!HELPER)return;
   fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(cs=>{
     cs=(cs||[]).filter(c=>c&&c.img);if(!cs.length)return;
     samples.splice(0,samples.length,...cs.map((c,i)=>({id:0,wid:c.id,title:c.title||'',artist:c.artist||'',year:0,format:'',label:'',genres:'',added:-i,img:c.img})));
-    if(all===samples&&welcome()){rebuild();pos=target=Math.floor(list.length/2);idle=performance.now()}
+    if(all===samples&&welcome()){rebuild();pos=target=firstAt();idle=performance.now()}
   }).catch(()=>{})}
 const src=it=>it.img||it.fb||(it.fb=blank(it.title,it.artist));
 
@@ -403,7 +405,7 @@ let back='';{const h=new URLSearchParams(location.hash.slice(1));
       try{const keep=localStorage.getItem('rf-keep')!=='0';(keep?localStorage:sessionStorage).setItem('rf-dc',dc);if(!keep)localStorage.removeItem('rf-dc');localStorage.setItem('rf-user',u);localStorage.removeItem('rf-token')}catch(e){}
       $('token').value='';back=u}
     else{setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
-showAcct();size();rebuild();if(welcome()){pos=target=Math.floor(samples.length/2)-1;idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
+showAcct();size();rebuild();if(welcome()){pos=target=firstAt();idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
 if(back&&!snap.length)loadUser(back);else if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
