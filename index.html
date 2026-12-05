@@ -144,7 +144,7 @@ function blank(title,artist){
 }
 /* welcome sleeves: records from the owner's collection. Their covers come from the helper's /covers;
    until then (or offline) they show as plain dark sleeves with the title typeset */
-const WELCOME=[[37105608,"Paz","Arturo Hernzama, Lightmaker"],[38552295,"Call & Pulsate","Noboot"]];
+const WELCOME=[[28247968,"Space Metaphysics","Artesano Titer / B22"],[38552295,"Call & Pulsate","Noboot"]];
 const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,format:'',label:'',genres:'',added:-i,img:''}));
 /* the helper's /covers sends the welcome records with their covers; they replace the plain sleeves */
 function welcomeCovers(){if(!HELPER)return;
