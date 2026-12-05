@@ -80,7 +80,7 @@ body.welcome .wel{display:flex;animation:rise 1.2s .2s cubic-bezier(.2,.8,.2,1) 
 body.welcome .cap,body.welcome .player,body.welcome .np,body.welcome .seek,body.welcome .menu,body.welcome .pan{display:none!important}
 body.welcome .cv{cursor:grab}
 .wel h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.02em}
-.wel p{margin:0 0 22px;color:var(--dim);font-size:15px}
+.wel p{margin:0 0 22px;color:var(--dim);font-size:15px;max-width:300px}
 .wel button{width:min(300px,100%);height:50px;border-radius:25px;border:0;background:#fff;color:#000;font-weight:600;font-size:16px;cursor:pointer;transition:transform .15s}
 .wel button:disabled{background:#2c2c2e;color:#8e8e93}
 .wel button:active{transform:scale(.97)}
@@ -116,7 +116,7 @@ body.welcome .cv{cursor:grab}
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
 <div class="np" id="np"></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
-<div class="wel" id="wel"><h1>Sleeves</h1><p>Your records, one sleeve at a time.</p><button type="button" id="wconnect">Connect with Discogs</button><label><input type="checkbox" id="wkeep" checked> Remember on this device</label><div class="msg" id="wmsg" aria-live="polite"></div></div>
+<div class="wel" id="wel"><h1>Sleeves</h1><p>Browser and player for your Discogs collection (and Wantlist)</p><button type="button" id="wconnect">Connect with Discogs</button><label><input type="checkbox" id="wkeep" checked> Remember on this device</label><div class="msg" id="wmsg" aria-live="polite"></div></div>
 <div id="yt"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 <script type="application/json" id="snapshot">[]</script>
@@ -142,24 +142,17 @@ function blank(title,artist){
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2c2c2e"/><stop offset="1" stop-color="#161618"/></linearGradient></defs><rect width="300" height="300" fill="url(#g)"/><rect x="24" y="214" width="24" height="2" fill="#8e8e93"/><text x="24" y="246" font-family="-apple-system,Helvetica,Arial" font-weight="600" font-size="18" fill="#f2f2f7">${esc(title.slice(0,24))}</text><text x="24" y="270" font-family="-apple-system,Helvetica,Arial" font-size="14" fill="#8e8e93">${esc(artist.slice(0,30))}</text></svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
 }
-/* welcome sleeves: small abstract artworks shown before Discogs is connected */
-const ART=[
- '<rect width="300" height="300" fill="#ece6da"/><path d="M60 300a90 90 0 0 1 180 0z" fill="#e0592a"/><rect x="0" y="298" width="300" height="2" fill="#1a1a1a"/>',
- '<rect width="300" height="300" fill="#14213d"/>'+Array.from({length:11},(_,i)=>`<rect x="40" y="${150+i*11}" width="${220-i*17}" height="2" fill="#ece6da"/>`).join(''),
- '<rect width="300" height="300" fill="#0b0b0b"/><rect x="186" y="186" width="66" height="66" fill="#c8102e"/><rect x="48" y="219" width="120" height="1" fill="#f2f2f2"/>',
- '<rect width="300" height="300" fill="#ddbea9"/><path d="M0 300L300 0v300z" fill="#6b705c"/>',
- '<rect width="300" height="300" fill="#f4f1ea"/>'+Array.from({length:36},(_,i)=>`<circle cx="${75+(i%6)*30}" cy="${75+Math.floor(i/6)*30}" r="4" fill="${i===21?'#e0592a':'#1a1a1a'}"/>`).join(''),
- '<rect width="300" height="300" fill="#d9622b"/>'+[60,100,140,180,220,260].map(r=>`<path d="M0 ${300-r}a${r} ${r} 0 0 1 ${r} ${r}" fill="none" stroke="#f4ead8" stroke-width="3"/>`).join(''),
- '<defs><linearGradient id="h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f4c5c"/><stop offset="1" stop-color="#020c10"/></linearGradient></defs><rect width="300" height="300" fill="url(#h)"/><rect x="0" y="196" width="300" height="1.5" fill="#e9d8a6"/>',
- '<rect width="300" height="300" fill="#efe9dc"/><rect x="54" y="40" width="36" height="220" fill="#1d3557"/><rect x="132" y="40" width="36" height="220" fill="#e0592a"/><rect x="210" y="40" width="36" height="220" fill="#111"/>',
- '<rect width="300" height="300" fill="#111"/><circle cx="214" cy="86" r="34" fill="#efe6d2"/><circle cx="228" cy="80" r="30" fill="#111"/>',
- '<rect width="300" height="300" fill="#2b2d42"/>'+[38,70,52,96,120,84,140,110,64,90,46,30].map((h,i)=>`<rect x="${42+i*19}" y="${230-h}" width="9" height="${h}" fill="#edf2f4"/>`).join(''),
- '<rect width="300" height="300" fill="#e5e5e5"/>'+[0,1,2,3,4].map(i=>`<path d="M30 ${110+i*22}q30 -26 60 0t60 0t60 0t60 0" fill="none" stroke="#1a1a1a" stroke-width="2"/>`).join(''),
- '<rect width="300" height="300" fill="#7a1e1e"/><rect x="40" y="40" width="220" height="220" fill="none" stroke="#f2e6d0" stroke-width="2"/><rect x="40" y="40" width="110" height="110" fill="#f2e6d0"/>'
-];
-const artSrc=a=>'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">'+a+'</svg>');
-const SAMPLE=[["Harbour Lights","The Low Tide Club"],["Paper Satellites","Mira Okafor"],["Night Bus Home","Tram 9"],["Copper Season","Elk & Ember"],["Slow Machines","Dust Radio"],["Glasshouse","Vera Lind"],["Orbit Room","The Stellar Five"],["Saltwater Hymns","Juniper Coast"],["Low Ceilings","Kasimir"],["Sunday Static","Hollow Pines"]];
-const samples=ART.map((a,i)=>({id:0,title:(SAMPLE[i]||SAMPLE[0])[0],artist:(SAMPLE[i]||SAMPLE[0])[1],year:0,format:'',label:'',genres:'',added:i,img:artSrc(a)}));
+/* welcome sleeves: records from the owner's collection. Their covers come from the helper's /covers;
+   until then (or offline) they show as plain dark sleeves with the title typeset */
+const WELCOME=[[37105608, "Paz", "Arturo Hernzama, Lightmaker"], [38552295, "Call & Pulsate", "Noboot"], [5797442, "Beautiful Day", "House Of 909"], [25085416, "Waited Too Long EP", "Kizoku"], [37624605, "Moon Trippin Ep", "Marcos Coya"], [38782197, "Baby Dunit", "Housey Doingz"], [31419086, "REZ29twentynine", "Border Patrol"], [483191, "Orion", "Sunsetpeople"], [395744, "Dirty White", "Dapayk & Padberg"], [400059, "Stargate", "D_Formaz"], [10112676, "Prologue", "TC80, Etienne"], [1357346, "Spaced Out", "Leroc Sportif"], [13597181, "Kyoto Love EP", "Views"], [32527449, "Split Series", "Bossibility, Look Perry"], [15173480, "The Void Project V.P.002", "Alec Falconer / Bodin"], [33135999, "Enjoy Discipline", "Marlon Lopez Holden"], [451047, "How To Roll A Joint", "Judge Dreadd"], [248614, "Re:volt EP", "The Electric Press"], [520066, "Overclockers", "God's Uncle"], [33135363, "Bramosia Delle Cose Vietate", "Waveratio 618"], [26650580, "Alpha Wave TV", "Phil Moon"], [318783, "Navigation / Harijan", "Celestial"], [135581, "Ximenita", "Fets Glad"], [17648062, "Amael / Stone Age", "Lucien–N–Luciano And Pier Bucci"]];
+const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,format:'',label:'',genres:'',added:-i,img:''}));
+function welcomeCovers(){if(!HELPER)return;
+  fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(cs=>{
+    const m=new Map(cs.map(c=>[c.wid??c.id,c.img]));if(!m.size)return;
+    samples.forEach(it=>{it.img=m.get(it.wid)||''});
+    const keep=samples.filter(it=>it.img);samples.splice(0,samples.length,...keep);
+    if(all===samples&&welcome()){rebuild();pos=target=Math.floor(list.length/2);idle=performance.now()}
+  }).catch(()=>{})}
 const src=it=>it.img||it.fb||(it.fb=blank(it.title,it.artist));
 
 /* cover pool */
@@ -410,7 +403,7 @@ let back='';{const h=new URLSearchParams(location.hash.slice(1));
       try{const keep=localStorage.getItem('rf-keep')!=='0';(keep?localStorage:sessionStorage).setItem('rf-dc',dc);if(!keep)localStorage.removeItem('rf-dc');localStorage.setItem('rf-user',u);localStorage.removeItem('rf-token')}catch(e){}
       $('token').value='';back=u}
     else{setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
-showAcct();size();rebuild();if(welcome()){pos=target=Math.floor(samples.length/2)-1;idle=performance.now()}requestAnimationFrame(tick);stage.focus();
+showAcct();size();rebuild();if(welcome()){pos=target=Math.floor(samples.length/2)-1;idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
 if(back&&!snap.length)loadUser(back);else if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
