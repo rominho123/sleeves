@@ -137,7 +137,9 @@ const WELCOME_PICKS = [28247968, 38552295]; // Artesano Titer / B22 "Space Metap
 const WELCOME_WANTS = 10, WELCOME_BEFORE = 2005;
 const WELCOME_SKIP = new Set([]); // wantlist release ids to leave out
 
-const artists = b => (b.artists || []).map(a => a.name.replace(/\s\(\d+\)$/, '')).join(', ');
+const artists = b => (b.artists || []).map(a => unesc(a.name).replace(/\s\(\d+\)$/, '')).join(', ');
+// Discogs sends some titles HTML-escaped ("Call &amp; Pulsate"); the app shows plain text.
+const unesc = s => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g, (m, k) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[k]);
 const realImg = u => (u && !/spacer\.gif/.test(u) ? u : '');
 
 // /covers answers [{id, img, title, artist}], all public data read with the app's own key.
@@ -154,7 +156,7 @@ async function covers(req, env) {
 
   const picks = (await Promise.all(WELCOME_PICKS.map(id => get('/releases/' + id)))).filter(Boolean).map(j => {
     const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
-    return { id: j.id, img: realImg(im && im.uri), title: j.title || '', artist: artists(j) };
+    return { id: j.id, img: realImg(im && im.uri), title: unesc(j.title), artist: artists(j) };
   });
 
   const pool = [];
@@ -164,7 +166,7 @@ async function covers(req, env) {
       if (!j) break;
       for (const w of j.wants || []) {
         const b = w.basic_information || {}, img = realImg(b.cover_image), id = b.id || w.id;
-        if (img && b.year && b.year < WELCOME_BEFORE && !WELCOME_SKIP.has(id)) pool.push({ id, img, title: b.title || '', artist: artists(b) });
+        if (img && b.year && b.year < WELCOME_BEFORE && !WELCOME_SKIP.has(id)) pool.push({ id, img, title: unesc(b.title), artist: artists(b) });
       }
       if (page >= ((j.pagination || {}).pages || 1)) break;
     }
@@ -173,7 +175,7 @@ async function covers(req, env) {
   dbg.matching = pool.length;
 
   const out = [...picks, ...pool.slice(0, WELCOME_WANTS)].filter(x => x.img);
-  if (new URL(req.url).searchParams.get('debug')) return new Response(JSON.stringify({ ...dbg, shown: out.length }, null, 2), { headers: h });
+  if (new URL(req.url).searchParams.get('debug')) { h.set('Cache-Control', 'no-store'); return new Response(JSON.stringify({ ...dbg, shown: out.length }, null, 2), { headers: h }); }
   if (pool.length || !env.WELCOME_USER) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return new Response(JSON.stringify(out), { headers: h });
 }
