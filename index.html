@@ -235,7 +235,8 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.innerHTML=''
   const dl=document.createElement('dl');
   [['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],['Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
   inf.append(h,ar,dl);
-  if(it.id){const a=document.createElement('a');a.href=/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id);a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
+  if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
+  a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){ov.classList.remove('on');stage.focus()}
