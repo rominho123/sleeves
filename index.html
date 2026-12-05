@@ -41,6 +41,13 @@ button,input,select{font:inherit;color:inherit}
 .pan .src{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .pan .src button{height:34px;display:flex;align-items:center;justify-content:center;gap:6px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:13px}
 .pan .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+.pan .filt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pan .filt select{-webkit-appearance:none;appearance:none;padding:6px 18px 6px 8px;text-overflow:ellipsis;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 6px center}
+.pan .filt select.on{border-color:#fff}
+.pan .acct{display:flex;gap:14px;align-items:center}
+.pan .acct span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pan .acct a{color:#fff;cursor:pointer;text-decoration:none}
+.pan [hidden]{display:none!important}
 .pan .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
 .pan button{height:38px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -77,15 +84,18 @@ button,input,select{font:inherit;color:inherit}
 <div class="pan" id="pan">
   <div id="status">Sample records.</div>
   <div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
-  <div class="row"><input type="search" id="q" placeholder="Search" aria-label="Search">
-  <select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Recently added</option></select></div>
+  <input type="search" id="q" placeholder="Search artist or title" aria-label="Search">
+  <div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select><select id="sort" aria-label="Sort"><option value="artist">Sort: Artist</option><option value="title">Sort: Title</option><option value="year">Sort: Year</option><option value="added">Sort: Newest</option></select></div>
+  <div class="acct" id="acct" hidden><span id="who"></span><a id="refresh" role="button">Refresh</a><a id="signout" role="button">Sign out</a></div>
   <form id="lf" style="display:contents">
+  <div id="login" style="display:contents">
     <input type="text" id="user" placeholder="Discogs username" aria-label="Discogs username" autocomplete="off" spellcheck="false">
     <input type="password" id="token" placeholder="Personal access token" aria-label="Personal access token" autocomplete="off">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="keep" style="width:18px;height:18px"> Remember on this device</label>
     <button id="load">Load from Discogs</button>
-  </form>
   <div>The token is sent only to api.discogs.com.</div>
+  </div>
+  </form>
 </div>
 <div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."></div>
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
@@ -269,7 +279,8 @@ ov.addEventListener('click',e=>{if(e.target===ov)close()});
 function rebuild(keep){
   const pl=list[playIdx];
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(pos)];
-  list=all.filter(it=>!q||(it.artist+' '+it.title).toLowerCase().includes(q));
+  fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value;
+  list=all.filter(it=>(!q||(it.artist+' '+it.title).toLowerCase().includes(q))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
@@ -280,13 +291,24 @@ function rebuild(keep){
   if(playIdx>=0)playIdx=pl?list.indexOf(pl):-1;
 }
 $('q').oninput=()=>rebuild(true);$('sort').onchange=()=>rebuild(true);
+['fg','fs','fy'].forEach(id=>$(id).onchange=()=>rebuild(true));
+/* genre, style and year menus list only what the current list holds; style follows the chosen genre */
+function fillFilters(){
+  const set=(id,label,vals,num)=>{const el=$(id),v=el.value,u=[...new Set(vals)].filter(Boolean);
+    u.sort(num?(a,b)=>b-a:(a,b)=>a.localeCompare(b));el.innerHTML='';
+    [['',label],...u.map(x=>[String(x),String(x)])].forEach(([val,t])=>{const o=document.createElement('option');o.value=val;o.textContent=t;el.appendChild(o)});
+    el.value=u.map(String).includes(v)?v:'';el.classList.toggle('on',!!el.value)};
+  set('fg','Genre',all.flatMap(it=>it.g||[]));
+  const fg=$('fg').value,inG=all.filter(it=>!fg||(it.g||[]).includes(fg));
+  set('fs','Style',inG.flatMap(it=>it.s||[]));
+  const fs=$('fs').value;set('fy','Year',inG.filter(it=>!fs||(it.s||[]).includes(fs)).map(it=>it.year),true)}
 
 /* Discogs (works when this file is opened from your own computer) */
 const status=t=>{$('status').textContent=t};
 const norm=r=>{const b=r.basic_information||{};const ar=(b.artists||[]).map(a=>a.name.replace(/\s\(\d+\)$/,'')).join(', ');
   const f=(b.formats||[])[0];return{id:r.id,title:b.title||'Untitled',artist:ar||'Unknown artist',year:b.year||0,
   format:f?(f.qty>1?f.qty+'x':'')+f.name+((f.descriptions||[]).length?', '+f.descriptions.slice(0,2).join(', '):''):'',
-  label:((b.labels||[])[0]||{}).name||'',genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),
+  label:((b.labels||[])[0]||{}).name||'',genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),g:b.genres||[],s:b.styles||[],
   img:/spacer\.gif/.test(b.cover_image||'')?'':(b.cover_image||''),added:Date.parse(r.date_added)||0,date:(r.date_added||'').slice(0,10)}};
 /* two lists: the collection and the wantlist, each cached on the device */
 const SRC={coll:{key:'rf-coll',noun:'records',path:'collection/folders/0/releases',field:'releases'},want:{key:'rf-want',noun:'wants',path:'wants',field:'wants'}};
@@ -320,9 +342,15 @@ async function loadUser(u,quiet){
     if(!quiet){$('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false)}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}catch(e){}
+    showAcct();
   }catch(e){status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
   finally{if(my===seq){btn.disabled=false;btn.textContent='Load from Discogs'}}
 }
+/* once the token is remembered, the login fields hide behind a small account line */
+function showAcct(){let t=null,u='';try{t=localStorage.getItem('rf-token');u=localStorage.getItem('rf-user')||''}catch(e){}
+  const on=!!(t&&u);$('acct').hidden=!on;$('login').hidden=on;$('who').textContent=u}
+$('refresh').onclick=()=>{const u=$('user').value.trim();if(u)loadUser(u)};
+$('signout').onclick=()=>{try{localStorage.removeItem('rf-token')}catch(e){}$('token').value='';$('keep').checked=false;showAcct();status('Signed out. Your saved records stay on this device.')};
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
 /* start */
@@ -331,7 +359,7 @@ showSrc();const saved=cached(which);
 if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' '+SRC[which].noun+' (saved).')}else all=which==='want'?[]:samples;
 let autoU='';try{const u=localStorage.getItem('rf-user'),t=localStorage.getItem('rf-token');if(u)$('user').value=u;if(t){$('token').value=t;$('keep').checked=true;autoU=u}}catch(e){}
 if(!snap.length&&all===samples&&!autoU)$('pan').classList.add('on');
-size();rebuild();requestAnimationFrame(tick);stage.focus();
+showAcct();size();rebuild();requestAnimationFrame(tick);stage.focus();
 if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
