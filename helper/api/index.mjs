@@ -11,7 +11,9 @@
 //   /login     sends the person to Discogs to approve Sleeves
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
-//   /covers    public: cover images of a few records from the owner's collection, for the welcome screen
+//   /covers    public: covers for the welcome screen (two picked records + old wantlist entries)
+//
+// Optional: WELCOME_USER  Discogs username whose wantlist fills the welcome screen
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -127,29 +129,44 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
-// Records shown on the welcome screen, before anyone signs in (release ids from the owner's collection).
-const WELCOME = [37105608, 38552295, 5797442, 25085416, 37624605, 38782197, 31419086, 483191, 395744, 400059, 10112676, 1357346, 13597181, 32527449, 15173480, 33135999, 451047, 248614, 520066, 33135363, 26650580, 318783, 135581, 17648062];
+// Welcome screen, before anyone signs in: two records from the owner's collection, then the
+// newest wantlist entries released in 2005 or earlier. Set WELCOME_USER (the Discogs username)
+// in Vercel for the wantlist part; without it only the two records show.
+const WELCOME_PICKS = [37105608, 38552295]; // Arturo Hernzama, Lightmaker "Paz" (Mephis); Noboot "Call & Pulsate"
+const WELCOME_WANTS = 14, WELCOME_MAX_YEAR = 2005;
 
-// /covers answers [{id, img}] for the welcome records that have a cover. It needs no sign-in:
-// release pages are public data, read with the app's own key. Vercel's CDN keeps the answer a day.
+const artists = b => (b.artists || []).map(a => a.name.replace(/\s\(\d+\)$/, '')).join(', ');
+const realImg = u => (u && !/spacer\.gif/.test(u) ? u : '');
+
+// /covers answers [{id, img, title, artist}], all public data read with the app's own key.
+// Vercel's CDN keeps the answer a day.
 async function covers(req, env) {
   const h = cors(env);
   h.set('Content-Type', 'application/json; charset=utf-8');
-  const auth = 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET;
-  const out = [];
-  for (let i = 0; i < WELCOME.length; i += 6) {
-    const batch = await Promise.all(WELCOME.slice(i, i + 6).map(async id => {
-      try {
-        const r = await fetch(API + '/releases/' + id, { headers: { Authorization: auth, 'User-Agent': UA } });
-        if (!r.ok) return null;
-        const j = await r.json();
-        const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
-        return im && im.uri ? { id, img: im.uri } : null;
-      } catch (e) { return null; }
-    }));
-    out.push(...batch.filter(Boolean));
+  const headers = { Authorization: 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET, 'User-Agent': UA };
+  const get = async path => { try { const r = await fetch(API + path, { headers }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+
+  const picks = (await Promise.all(WELCOME_PICKS.map(id => get('/releases/' + id)))).filter(Boolean).map(j => {
+    const im = (j.images || []).find(x => x.type === 'primary') || (j.images || [])[0];
+    return { id: j.id, img: realImg(im && im.uri), title: j.title || '', artist: artists(j) };
+  });
+
+  const wants = [];
+  if (env.WELCOME_USER) {
+    for (let page = 1; page <= 5 && wants.length < WELCOME_WANTS; page++) {
+      const j = await get(`/users/${enc(env.WELCOME_USER)}/wants?per_page=100&page=${page}&sort=added&sort_order=desc`);
+      if (!j) break;
+      for (const w of j.wants || []) {
+        const b = w.basic_information || {}, img = realImg(b.cover_image);
+        if (img && b.year && b.year <= WELCOME_MAX_YEAR && wants.length < WELCOME_WANTS)
+          wants.push({ id: b.id || w.id, img, title: b.title || '', artist: artists(b) });
+      }
+      if (page >= ((j.pagination || {}).pages || 1)) break;
+    }
   }
-  if (out.length) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
+
+  const out = [...picks, ...wants].filter(x => x.img);
+  if (out.length > picks.length || !env.WELCOME_USER) h.set('Cache-Control', 'public, s-maxage=86400, stale-while-revalidate=604800');
   return new Response(JSON.stringify(out), { headers: h });
 }
 
