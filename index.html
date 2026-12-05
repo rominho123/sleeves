@@ -112,7 +112,7 @@ button,input,select{font:inherit;color:inherit}
 {
 const $=id=>document.getElementById(id);
 /* Connect with Discogs runs through a small sign-in helper (see worker/). Empty = token only. */
-const HELPER='';
+const HELPER='https://sleeves-helper.vercel.app';
 let dc='';try{dc=localStorage.getItem('rf-dc')||''}catch(e){}
 const signedIn=()=>!!(dc||$('token').value.trim());
 function dget(path){
