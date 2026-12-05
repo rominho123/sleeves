@@ -191,8 +191,8 @@ function setPlaying(on){playing=on;$('pplay').querySelector('path').setAttribute
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
-    onError:e=>{errs++;if(errs>=tracks.length){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next()},
-    onStateChange:e=>{if(e.data===0)next();else if(e.data===1){errs=0;setPlaying(true)}else if(e.data===2)setPlaying(false)}}})}
+    onError:e=>{errs++;if(errs>=tracks.length){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
+    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true)}else if(e.data===2)setPlaying(false)}}})}
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const tok=$('token').value.trim();if(!tok)throw new Error('notoken');
@@ -229,11 +229,21 @@ function toggle(){const i=Math.round(pos);
   if(player&&ready&&playIdx===i&&playIdx>=0){player.playVideo();setPlaying(true)}else play(i,0)}
 /* tapping the now-playing line brings back the sleeve that is playing */
 $('np').onclick=()=>{if(playIdx>=0&&list[playIdx])target=playIdx};
-function next(){if(playIdx>=0&&ti<tracks.length-1&&playIdx===Math.round(target))return play(playIdx,ti+1);
-  go(1);if(playing)play(Math.round(target),0)}
-function prev(){if(playing&&player&&player.getCurrentTime()>3)return player.seekTo(0);
-  if(playIdx>=0&&ti>0&&playIdx===Math.round(target))return play(playIdx,ti-1);
-  go(-1);if(playing)play(Math.round(target),0)}
+/* skip moves through the playing record's tracks first, then on to the next record.
+   It follows the record that is playing, even after swiping elsewhere. When a track
+   ends by itself (auto), the carousel only follows if the playing sleeve is in the centre. */
+function next(auto){
+  if(playIdx<0||!list[playIdx]){go(1);if(playing)play(Math.round(target),0);return}
+  const follow=auto!==true||Math.round(target)===playIdx;
+  if(ti<tracks.length-1){if(follow)target=playIdx;return play(playIdx,ti+1)}
+  const n=playIdx+1;if(n>=list.length){setPlaying(false);return}
+  if(follow)target=n;play(n,0)}
+function prev(){
+  if(playIdx<0||!list[playIdx]){go(-1);if(playing)play(Math.round(target),0);return}
+  target=playIdx;
+  if(player&&ready&&player.getCurrentTime()>3)return player.seekTo(0);
+  if(ti>0)return play(playIdx,ti-1);
+  if(playIdx>0){target=playIdx-1;play(playIdx-1,0)}else player&&ready&&player.seekTo(0)}
 $('pplay').onclick=toggle;$('pnext').onclick=next;$('pprev').onclick=prev;
 if(location.protocol!=='file:')loadYT().then(ensurePlayer).catch(()=>{});
 
