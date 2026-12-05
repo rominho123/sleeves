@@ -58,7 +58,7 @@ button,input,select{font:inherit;color:inherit}
 .player{display:flex;justify-content:center;align-items:center;gap:26px;padding:0;margin-top:24px}
 .pb{width:44px;height:44px;border:0;background:transparent;color:#aaa;cursor:pointer;display:grid;place-items:center;border-radius:50%}
 .pb:hover{color:#fff}.pb.main{width:56px;height:56px;border:1px solid #3a3a3c;color:#fff}
-.np{text-align:center;font-size:12px;color:var(--dim);min-height:18px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.np{cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center;font-size:12px;color:var(--dim);min-height:18px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seek{display:flex;align-items:center;justify-content:center;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;padding:4px 0 6px}
 .seek[hidden]{display:none}.seek span{width:38px}.seek span:first-child{text-align:right}
 .prog{width:min(300px,56vw);height:18px;position:relative;cursor:pointer;touch-action:none}
@@ -221,8 +221,14 @@ async function play(i,t){
 }
 /* look up the centred record's tracks ahead of time so a tap can start at once */
 let pf;function prefetch(i){clearTimeout(pf);pf=setTimeout(()=>{const it=list[i];if(it&&!it.tracks&&it.id&&$('token').value.trim())tracksFor(it).catch(()=>{})},600)}
+/* pause always pauses whatever is sounding, even after swiping to another sleeve;
+   the player's own state is trusted over our flag, since iPhone can drift from it */
 function toggle(){const i=Math.round(pos);
-  if(player&&ready&&playIdx===i){playing?player.pauseVideo():player.playVideo();setPlaying(!playing)}else play(i,0)}
+  const st=player&&ready&&player.getPlayerState?player.getPlayerState():-1;
+  if(playIdx>=0&&(st===1||st===3||playing)){player&&ready&&player.pauseVideo();setPlaying(false);return}
+  if(player&&ready&&playIdx===i&&playIdx>=0){player.playVideo();setPlaying(true)}else play(i,0)}
+/* tapping the now-playing line brings back the sleeve that is playing */
+$('np').onclick=()=>{if(playIdx>=0&&list[playIdx])target=playIdx};
 function next(){if(playIdx>=0&&ti<tracks.length-1&&playIdx===Math.round(target))return play(playIdx,ti+1);
   go(1);if(playing)play(Math.round(target),0)}
 function prev(){if(playing&&player&&player.getCurrentTime()>3)return player.seekTo(0);
