@@ -45,8 +45,6 @@ button,input,select{font:inherit;color:inherit}
 .pan .filt select{-webkit-appearance:none;appearance:none;padding:6px 18px 6px 8px;text-overflow:ellipsis;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 6px center}
 .pan .filt select.on{border-color:#fff}
 .pan .acct{display:flex;gap:14px;align-items:center}
-.pan .or{font-size:12px;color:var(--dim);text-align:center}
-.pan .tokwrap{display:contents}
 .pan .acct span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pan .acct a{color:#fff;cursor:pointer;text-decoration:none}
 .pan [hidden]{display:none!important}
@@ -91,13 +89,9 @@ button,input,select{font:inherit;color:inherit}
   <div class="acct" id="acct" hidden><span id="who"></span><a id="refresh" role="button">Refresh</a><a id="signout" role="button">Sign out</a></div>
   <form id="lf" style="display:contents">
   <div id="login" style="display:contents">
-    <button type="button" id="connect" hidden>Connect with Discogs</button>
-    <div class="or" id="or" hidden>or use a personal access token</div>
-    <input type="text" id="user" placeholder="Discogs username" aria-label="Discogs username" autocomplete="off" spellcheck="false">
-    <input type="password" id="token" placeholder="Personal access token" aria-label="Personal access token" autocomplete="off">
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="keep" style="width:18px;height:18px"> Remember on this device</label>
-    <button id="load">Load from Discogs</button>
-  <div>The token is sent only to api.discogs.com.</div>
+    <button type="button" id="connect">Connect with Discogs</button>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="keep" style="width:18px;height:18px" checked> Remember on this device</label>
+    <input type="hidden" id="user"><input type="hidden" id="token"><button id="load" hidden></button>
   </div>
   </form>
 </div>
@@ -113,7 +107,7 @@ button,input,select{font:inherit;color:inherit}
 const $=id=>document.getElementById(id);
 /* Connect with Discogs runs through a small sign-in helper (see worker/). Empty = token only. */
 const HELPER='https://sleeves-helper.vercel.app';
-let dc='';try{dc=localStorage.getItem('rf-dc')||''}catch(e){}
+let dc='';try{dc=localStorage.getItem('rf-dc')||sessionStorage.getItem('rf-dc')||''}catch(e){}
 const signedIn=()=>!!(dc||$('token').value.trim());
 function dget(path){
   if(dc&&HELPER)return fetch(HELPER+'/api'+path,{headers:{'X-Sleeves-Auth':dc}});
@@ -334,7 +328,7 @@ function setSrc(k){if(k===which)return;which=k;showSrc();try{localStorage.setIte
 document.querySelectorAll('.src button').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 async function loadUser(u,quiet){
   const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[];let page=1,pages=1;
-  if(!signedIn()){status(HELPER?'Connect with Discogs or add a personal access token.':'Discogs needs a personal access token for every request.');return}
+  if(!signedIn()){status('Tap Connect with Discogs to load your records.');return}
   const btn=$('load');if(!quiet){btn.disabled=true;btn.textContent='Loading…'}
   try{
     do{status((quiet?'Refreshing… ':'Loading ')+'page '+page+' of '+pages);
@@ -360,9 +354,9 @@ async function loadUser(u,quiet){
 /* once the token is remembered, the login fields hide behind a small account line */
 function showAcct(){let t=null,u='';try{t=localStorage.getItem('rf-token');u=localStorage.getItem('rf-user')||''}catch(e){}
   const on=!!((t||dc)&&u);$('acct').hidden=!on;$('login').hidden=on;$('who').textContent=u}
-if(HELPER){$('connect').hidden=false;$('or').hidden=false;$('connect').onclick=()=>{location.href=HELPER+'/login'}}
+$('connect').onclick=()=>{try{localStorage.setItem('rf-keep',$('keep').checked?'1':'0')}catch(e){}location.href=HELPER+'/login'};
 $('refresh').onclick=()=>{const u=$('user').value.trim();if(u)loadUser(u)};
-$('signout').onclick=()=>{dc='';try{localStorage.removeItem('rf-token');localStorage.removeItem('rf-dc')}catch(e){}$('token').value='';$('keep').checked=false;showAcct();status('Signed out. Your saved records stay on this device.')};
+$('signout').onclick=()=>{dc='';try{localStorage.removeItem('rf-token');localStorage.removeItem('rf-dc');sessionStorage.removeItem('rf-dc')}catch(e){}$('token').value='';$('keep').checked=true;showAcct();status('Signed out. Your saved records stay on this device.')};
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
 /* start */
@@ -374,7 +368,7 @@ let autoU='';try{const u=localStorage.getItem('rf-user'),t=localStorage.getItem(
 let back='';{const h=new URLSearchParams(location.hash.slice(1));
   if(h.has('dc')||h.has('dc_error')){history.replaceState(null,'',location.pathname+location.search);
     if(h.get('dc')&&h.get('dc_user')){dc=h.get('dc');const u=h.get('dc_user');$('user').value=u;
-      try{localStorage.setItem('rf-dc',dc);localStorage.setItem('rf-user',u);localStorage.removeItem('rf-token')}catch(e){}
+      try{const keep=localStorage.getItem('rf-keep')!=='0';(keep?localStorage:sessionStorage).setItem('rf-dc',dc);if(!keep)localStorage.removeItem('rf-dc');localStorage.setItem('rf-user',u);localStorage.removeItem('rf-token')}catch(e){}
       $('token').value='';back=u}
     else{$('pan').classList.add('on');setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
 if(!snap.length&&all===samples&&!autoU&&!back)$('pan').classList.add('on');
