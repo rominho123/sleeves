@@ -79,6 +79,8 @@ button,input,select{font:inherit;color:inherit}
 body.welcome .wel{display:flex;animation:rise 1.2s .2s cubic-bezier(.2,.8,.2,1) both}
 body.welcome .cap,body.welcome .player,body.welcome .np,body.welcome .seek,body.welcome .menu,body.welcome .pan{display:none!important}
 body.welcome .cv{cursor:grab}
+body.welcome .stage{transition:opacity .6s}
+body.welcome.wl .stage{opacity:0}
 .wel h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.02em}
 .wel p{margin:0 0 22px;color:var(--dim);font-size:15px;max-width:300px}
 .wel button{width:min(300px,100%);height:50px;border-radius:25px;border:0;background:#fff;color:#000;font-weight:600;font-size:16px;cursor:pointer;transition:transform .15s}
@@ -149,12 +151,23 @@ const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,fo
 /* the helper's /covers sends the welcome records with their covers; they replace the plain sleeves */
 /* the welcome screen opens on this record */
 const FIRST=38782197,firstAt=()=>{const i=list.findIndex(it=>it.wid===FIRST);return i<0?Math.floor(list.length/2):i};
-function welcomeCovers(){if(!HELPER)return;
-  fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(cs=>{
+/* welcome covers: the last list is kept on the device, so the next launch shows it at once.
+   A fresh list only replaces it after its images have loaded, so nothing pops in half-drawn. */
+const toSample=(c,i)=>({id:0,wid:c.id,title:c.title||'',artist:c.artist||'',year:0,format:'',label:'',genres:'',added:-i,img:c.img});
+let wcSeen='';
+try{const c=JSON.parse(localStorage.getItem('rf-welcome')||'null');if(c&&c.length){samples.splice(0,samples.length,...c.map(toSample));wcSeen=JSON.stringify(c)}}catch(e){}
+const preload=cs=>Promise.race([Promise.all(cs.map(c=>new Promise(res=>{const im=new Image();im.onload=im.onerror=res;im.src=c.img}))),new Promise(r=>setTimeout(r,4000))]);
+const reveal=()=>document.body.classList.remove('wl');
+function welcomeCovers(){if(!HELPER){reveal();return}
+  if(!wcSeen)document.body.classList.add('wl');setTimeout(reveal,4500);
+  fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(async cs=>{
     cs=(cs||[]).filter(c=>c&&c.img);if(!cs.length)return;
-    samples.splice(0,samples.length,...cs.map((c,i)=>({id:0,wid:c.id,title:c.title||'',artist:c.artist||'',year:0,format:'',label:'',genres:'',added:-i,img:c.img})));
+    const j=JSON.stringify(cs);try{localStorage.setItem('rf-welcome',j)}catch(e){}
+    if(j===wcSeen)return;
+    await preload(cs);
+    samples.splice(0,samples.length,...cs.map(toSample));wcSeen=j;
     if(all===samples&&welcome()){rebuild();pos=target=firstAt();idle=performance.now()}
-  }).catch(()=>{})}
+  }).catch(()=>{}).finally(()=>requestAnimationFrame(reveal))}
 const src=it=>it.img||it.fb||(it.fb=blank(it.title,it.artist));
 
 /* cover pool */
