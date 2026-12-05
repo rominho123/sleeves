@@ -38,6 +38,9 @@ button,input,select{font:inherit;color:inherit}
 .pan{position:fixed;top:calc(60px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:min(270px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:8px;font-size:12px;color:var(--dim)}
 .pan.on{display:flex}
 .pan input,.pan select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:36px;outline:none;color:#fff}
+.pan .src{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.pan .src button{height:34px;display:flex;align-items:center;justify-content:center;gap:6px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:13px}
+.pan .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
 .pan .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
 .pan button{height:38px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -73,6 +76,7 @@ button,input,select{font:inherit;color:inherit}
 <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">&#8943;</button>
 <div class="pan" id="pan">
   <div id="status">Sample records.</div>
+  <div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
   <div class="row"><input type="search" id="q" placeholder="Search" aria-label="Search">
   <select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Recently added</option></select></div>
   <form id="lf" style="display:contents">
@@ -245,6 +249,7 @@ ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
 /* list */
 function rebuild(keep){
+  const pl=list[playIdx];
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(pos)];
   list=all.filter(it=>!q||(it.artist+' '+it.title).toLowerCase().includes(q));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
@@ -254,6 +259,7 @@ function rebuild(keep){
   else list.sort((a,b)=>b.added-a.added);
   let i=keep&&cur?list.indexOf(cur):-1;if(i<0)i=0;
   pos=target=i;vel=0;shown=-1;els.forEach(e=>e.dataset.i='-1');
+  if(playIdx>=0)playIdx=pl?list.indexOf(pl):-1;
 }
 $('q').oninput=()=>rebuild(true);$('sort').onchange=()=>rebuild(true);
 
@@ -264,34 +270,47 @@ const norm=r=>{const b=r.basic_information||{};const ar=(b.artists||[]).map(a=>a
   format:f?(f.qty>1?f.qty+'x':'')+f.name+((f.descriptions||[]).length?', '+f.descriptions.slice(0,2).join(', '):''):'',
   label:((b.labels||[])[0]||{}).name||'',genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),
   img:/spacer\.gif/.test(b.cover_image||'')?'':(b.cover_image||''),added:Date.parse(r.date_added)||0,date:(r.date_added||'').slice(0,10)}};
+/* two lists: the collection and the wantlist, each cached on the device */
+const SRC={coll:{key:'rf-coll',noun:'records',path:'collection/folders/0/releases',field:'releases'},want:{key:'rf-want',noun:'wants',path:'wants',field:'wants'}};
+let which='coll',seq=0;try{if(localStorage.getItem('rf-src')==='want')which='want'}catch(e){}
+const cached=k=>{try{return JSON.parse(localStorage.getItem(SRC[k].key)||'null')}catch(e){return null}};
+function showSrc(){document.querySelectorAll('.src button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src===which))}
+function setSrc(k){if(k===which)return;which=k;showSrc();try{localStorage.setItem('rf-src',k)}catch(e){}
+  const c=cached(k),u=$('user').value.trim();
+  all=c&&c.length?c:(k==='coll'?samples:[]);rebuild();
+  status(c?c.length+' '+SRC[k].noun+(u?' from '+u:'')+'.':(k==='want'?'Your wantlist':'Your collection')+' isn’t loaded yet.');
+  if(u&&$('token').value.trim()&&location.protocol!=='file:')loadUser(u,true)}
+document.querySelectorAll('.src button').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 async function loadUser(u,quiet){
-  const tok=$('token').value.trim(),out=[];let page=1,pages=1;
+  const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[];let page=1,pages=1;
   if(!tok){status('Discogs needs a personal access token for every request.');return}
   const btn=$('load');if(!quiet){btn.disabled=true;btn.textContent='Loading…'}
   try{
     do{status((quiet?'Refreshing… ':'Loading ')+'page '+page+' of '+pages);
-      const res=await fetch(`https://api.discogs.com/users/${encodeURIComponent(u)}/collection/folders/0/releases?per_page=100&page=${page}&sort=artist`,{headers:{Authorization:'Discogs token='+tok}});
+      if(my!==seq)return;
+      const res=await fetch(`https://api.discogs.com/users/${encodeURIComponent(u)}/${S.path}?per_page=100&page=${page}`,{headers:{Authorization:'Discogs token='+tok}});
       if(res.status===429){status('Discogs asked to slow down, waiting a minute…');await new Promise(r=>setTimeout(r,61000));continue}
       if(res.status===401||res.status===403)throw new Error('Discogs refused the token.');
       if(res.status===404)throw new Error('No Discogs user called '+u+'.');
       if(!res.ok)throw new Error('Discogs answered '+res.status+'.');
-      const j=await res.json();pages=j.pagination?.pages||1;j.releases.forEach(r=>out.push(norm(r)));
+      const j=await res.json();pages=j.pagination?.pages||1;(j[S.field]||[]).forEach(r=>out.push(norm(r)));
       page++;if(page<=pages)await new Promise(r=>setTimeout(r,1100));
     }while(page<=pages);
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
-    all=out;rebuild(!!quiet);status(out.length+' records from '+u+'.');
+    if(my!==seq)return;
+    all=out;rebuild(!!quiet);status(out.length+' '+S.noun+' from '+u+'.');
     if(!quiet){$('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false)}
-    try{localStorage.setItem('rf-user',u);localStorage.setItem('rf-coll',JSON.stringify(out));
+    try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}catch(e){}
   }catch(e){status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
-  finally{btn.disabled=false;btn.textContent='Load from Discogs'}
+  finally{if(my===seq){btn.disabled=false;btn.textContent='Load from Discogs'}}
 }
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
 /* start */
 let snap=[];try{snap=JSON.parse($('snapshot').textContent)}catch(e){}
-let saved=null;try{saved=JSON.parse(localStorage.getItem('rf-coll')||'null')}catch(e){}
-if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' records (saved).')}else all=samples;
+showSrc();const saved=cached(which);
+if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' '+SRC[which].noun+' (saved).')}else all=which==='want'?[]:samples;
 let autoU='';try{const u=localStorage.getItem('rf-user'),t=localStorage.getItem('rf-token');if(u)$('user').value=u;if(t){$('token').value=t;$('keep').checked=true;autoU=u}}catch(e){}
 if(!snap.length&&all===samples&&!autoU)$('pan').classList.add('on');
 size();rebuild();requestAnimationFrame(tick);stage.focus();
