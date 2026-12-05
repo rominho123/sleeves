@@ -35,10 +35,11 @@ button,input,select{font:inherit;color:inherit}
 .cap .a{color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#666;font-size:22px;cursor:pointer}
 .menu:hover{color:#fff}
-.pan{position:fixed;top:calc(60px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:min(320px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:none;flex-direction:column;gap:10px;font-size:13px;color:var(--dim)}
+.pan{position:fixed;top:calc(60px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:min(270px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:8px;font-size:12px;color:var(--dim)}
 .pan.on{display:flex}
-.pan input,.pan select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;height:40px;outline:none;color:#fff}
-.pan button{height:40px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
+.pan input,.pan select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:36px;outline:none;color:#fff}
+.pan .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
+.pan button{height:38px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .ov{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:60;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));perspective:1400px}
 .ov.on{display:grid}
@@ -51,11 +52,11 @@ button,input,select{font:inherit;color:inherit}
 .card dt{color:var(--dim)}.card dd{margin:0}
 .card a{color:#fff;font-size:15px;padding:10px 0;display:inline-block}
 .card .x{margin-top:auto;height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:#fff;font-weight:600;cursor:pointer}
-.player{display:flex;justify-content:center;align-items:center;gap:26px;padding:2px 0}
+.player{display:flex;justify-content:center;align-items:center;gap:26px;padding:0;margin-top:24px}
 .pb{width:44px;height:44px;border:0;background:transparent;color:#aaa;cursor:pointer;display:grid;place-items:center;border-radius:50%}
 .pb:hover{color:#fff}.pb.main{width:56px;height:56px;border:1px solid #3a3a3c;color:#fff}
-.np{text-align:center;font-size:12px;color:var(--dim);min-height:18px;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.seek{display:flex;align-items:center;justify-content:center;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;padding:2px 0 22px}
+.np{text-align:center;font-size:12px;color:var(--dim);min-height:18px;padding:10px 16px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seek{display:flex;align-items:center;justify-content:center;gap:10px;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums;padding:4px 0 6px}
 .seek[hidden]{display:none}.seek span{width:38px}.seek span:first-child{text-align:right}
 .prog{width:min(300px,56vw);height:18px;position:relative;cursor:pointer;touch-action:none}
 .prog::before{content:"";position:absolute;left:0;right:0;top:8px;height:2px;background:#333;border-radius:1px}
@@ -72,16 +73,15 @@ button,input,select{font:inherit;color:inherit}
 <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">&#8943;</button>
 <div class="pan" id="pan">
   <div id="status">Sample records.</div>
-  <input type="search" id="q" placeholder="Search" aria-label="Search">
-  <select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Recently added</option></select>
+  <div class="row"><input type="search" id="q" placeholder="Search" aria-label="Search">
+  <select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Recently added</option></select></div>
   <form id="lf" style="display:contents">
     <input type="text" id="user" placeholder="Discogs username" aria-label="Discogs username" autocomplete="off" spellcheck="false">
     <input type="password" id="token" placeholder="Personal access token" aria-label="Personal access token" autocomplete="off">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="keep" style="width:18px;height:18px"> Remember on this device</label>
     <button id="load">Load from Discogs</button>
   </form>
-  <div id="lhint">For music, open this page through localhost: in Terminal, run <b style="color:#fff">cd ~/Downloads &amp;&amp; python3 -m http.server 8000</b>, then visit <b style="color:#fff">localhost:8000/record-flow-live.html</b>.</div>
-  <div>The token is sent only to api.discogs.com. Unless you tick Remember, it is gone when you close the page; if you do, it is saved only in this browser.</div>
+  <div>The token is sent only to api.discogs.com.</div>
 </div>
 <div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."></div>
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
@@ -292,7 +292,6 @@ let snap=[];try{snap=JSON.parse($('snapshot').textContent)}catch(e){}
 let saved=null;try{saved=JSON.parse(localStorage.getItem('rf-coll')||'null')}catch(e){}
 if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' records (saved).')}else all=samples;
 let autoU='';try{const u=localStorage.getItem('rf-user'),t=localStorage.getItem('rf-token');if(u)$('user').value=u;if(t){$('token').value=t;$('keep').checked=true;autoU=u}}catch(e){}
-if(location.protocol!=='file:')$('lhint').hidden=true;
 if(!snap.length&&all===samples&&!autoU)$('pan').classList.add('on');
 size();rebuild();requestAnimationFrame(tick);stage.focus();
 if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
