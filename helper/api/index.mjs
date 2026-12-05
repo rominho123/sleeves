@@ -126,6 +126,31 @@ async function proxy(req, env) {
   return new Response(r.body, { status: r.status, headers: h });
 }
 
+// --- temporary diagnostics: /diag shows how Discogs answers this Worker (no secrets in the output) ---
+async function diag(req, env) {
+  const pick = h => Object.fromEntries([...h].filter(([k]) => /^(server|cf-ray|cf-mitigated|cf-cache-status|retry-after|x-discogs|content-type|set-cookie|ratelimit|x-ratelimit)/i.test(k)).map(([k, v]) => [k, k === 'set-cookie' ? v.slice(0, 60) : v]));
+  const tries = [
+    ['request_token signed (our UA)', API + '/oauth/request_token', { Authorization: oauthHeader(env, { oauth_callback: new URL(req.url).origin + '/callback' }), 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA }],
+    ['request_token unsigned', API + '/oauth/request_token', { 'User-Agent': UA }],
+    ['root, our UA', API + '/', { 'User-Agent': UA }],
+    ['root, no UA', API + '/', {}],
+    ['root, browser UA', API + '/', { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' }],
+    ['release 1, consumer key only', API + '/releases/1', { Authorization: 'Discogs key=' + env.DISCOGS_KEY + ', secret=' + env.DISCOGS_SECRET, 'User-Agent': UA }],
+    ['www.discogs.com', 'https://www.discogs.com/robots.txt', { 'User-Agent': UA }],
+  ];
+  const out = { when: new Date().toISOString(), keySet: !!env.DISCOGS_KEY, secretSet: !!env.DISCOGS_SECRET };
+  try { out.egress = (await (await fetch('https://cloudflare.com/cdn-cgi/trace')).text()).split('\n').filter(l => /^(ip|colo|loc|warp)=/.test(l)).join(' '); } catch (e) { out.egress = 'n/a'; }
+  out.results = [];
+  for (const [name, url, headers] of tries) {
+    try {
+      const r = await fetch(url, { headers });
+      const body = (await r.text()).replace(/oauth_token_secret=[^&]+/, 'oauth_token_secret=…').slice(0, 300);
+      out.results.push({ name, status: r.status, headers: pick(r.headers), body });
+    } catch (e) { out.results.push({ name, error: String(e) }); }
+  }
+  return new Response(JSON.stringify(out, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
+}
+
 export default {
   async fetch(req) {
     const env = globalThis.SLEEVES_TEST_ENV || process.env;
@@ -133,6 +158,7 @@ export default {
     const u = new URL(req.url);
     const p = u.searchParams.get('__p') || u.pathname;
     try {
+      if (p === '/diag') return await diag(req, env);
       if (p === '/login') return await login(req, env);
       if (p === '/callback') return await callback(req, env);
       if (p.startsWith('/api/')) return await proxy(req, env);

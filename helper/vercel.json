@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/", "destination": "/api?__p=/" },
+    { "source": "/diag", "destination": "/api?__p=/diag" },
     { "source": "/login", "destination": "/api?__p=/login" },
     { "source": "/callback", "destination": "/api?__p=/callback" },
     { "source": "/api/:path*", "destination": "/api?__p=/api/:path*" }
