@@ -266,6 +266,7 @@ const norm=r=>{const b=r.basic_information||{};const ar=(b.artists||[]).map(a=>a
 async function loadUser(u,quiet){
   const tok=$('token').value.trim(),out=[];let page=1,pages=1;
   if(!tok){status('Discogs needs a personal access token for every request.');return}
+  const btn=$('load');if(!quiet){btn.disabled=true;btn.textContent='Loading…'}
   try{
     do{status((quiet?'Refreshing… ':'Loading ')+'page '+page+' of '+pages);
       const res=await fetch(`https://api.discogs.com/users/${encodeURIComponent(u)}/collection/folders/0/releases?per_page=100&page=${page}&sort=artist`,{headers:{Authorization:'Discogs token='+tok}});
@@ -278,9 +279,11 @@ async function loadUser(u,quiet){
     }while(page<=pages);
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
     all=out;rebuild(!!quiet);status(out.length+' records from '+u+'.');
+    if(!quiet){$('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false)}
     try{localStorage.setItem('rf-user',u);localStorage.setItem('rf-coll',JSON.stringify(out));
       if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}catch(e){}
   }catch(e){status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
+  finally{btn.disabled=false;btn.textContent='Load from Discogs'}
 }
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
