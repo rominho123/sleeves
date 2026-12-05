@@ -40,16 +40,17 @@ button,input,select{font:inherit;color:inherit}
 .pan input,.pan select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;height:40px;outline:none;color:#fff}
 .pan button{height:40px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
-.ov{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:60;padding:16px;perspective:1400px}
+.ov{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:60;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));perspective:1400px}
 .ov.on{display:grid}
-.card{width:min(680px,96vw);max-height:92vh;overflow:auto;background:#0c0c0d;border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);animation:flip .5s cubic-bezier(.2,.8,.2,1)}
+.card{width:100%;max-width:680px;max-height:100%;overflow:auto;background:#0c0c0d;border:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);animation:flip .5s cubic-bezier(.2,.8,.2,1)}
 .card img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
 .card .info{padding:20px;display:flex;flex-direction:column;gap:6px}
 .card h2{margin:0;font-size:20px;font-weight:600}
 .card .ar{color:var(--dim)}
 .card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:10px 0;font-size:13px}
 .card dt{color:var(--dim)}.card dd{margin:0}
-.card a{color:#fff;font-size:13px}
+.card a{color:#fff;font-size:15px;padding:10px 0;display:inline-block}
+.card .x{margin-top:auto;height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:#fff;font-weight:600;cursor:pointer}
 .player{display:flex;justify-content:center;align-items:center;gap:26px;padding:2px 0}
 .pb{width:44px;height:44px;border:0;background:transparent;color:#aaa;cursor:pointer;display:grid;place-items:center;border-radius:50%}
 .pb:hover{color:#fff}.pb.main{width:56px;height:56px;border:1px solid #3a3a3c;color:#fff}
@@ -194,6 +195,7 @@ async function tracksFor(it){
   const r=await fetch('https://api.discogs.com/releases/'+it.id,{headers:{Authorization:'Discogs token='+tok}});
   if(!r.ok)throw new Error('Discogs answered '+r.status+'.');const j=await r.json();
   if(!it.img&&j.images&&j.images[0])it.img=j.images[0].uri;
+  if(j.uri)it.url=j.uri;
   return it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
 }
 function startTrack(){$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
@@ -233,10 +235,12 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.innerHTML=''
   const dl=document.createElement('dl');
   [['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],['Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
   inf.append(h,ar,dl);
-  if(it.id){const a=document.createElement('a');a.href='https://www.discogs.com/release/'+encodeURIComponent(it.id);a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
+  if(it.id){const a=document.createElement('a');a.href=/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id);a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
+  const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){ov.classList.remove('on');stage.focus()}
-ov.addEventListener('click',close);
+/* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
+ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
 /* list */
 function rebuild(keep){
