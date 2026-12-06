@@ -91,12 +91,13 @@ body.welcome .cv{cursor:grab}
 .wel input:checked::after{transform:translateX(12px);background:#000}
 .wel .msg{min-height:18px;font-size:12px;color:var(--dim);margin-top:6px}
 /* listening history */
-.pan .hrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pan .hbtn{background:#000;color:#fff;border:1px solid var(--line);font-weight:500;font-size:13px;height:34px;display:flex;align-items:center;justify-content:center;gap:6px}
+.pan .hrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pan .hbtn{background:#000;color:#fff;border:1px solid var(--line);font-weight:500;font-size:12px;height:34px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}
+.pan .hbtn svg{flex:none}
 .hcard{width:100%;max-width:480px;max-height:100%;display:flex;flex-direction:column;background:#0c0c0d;border:1px solid var(--line);border-radius:14px;overflow:hidden;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
 .hcard header{display:flex;align-items:center;padding:14px 8px 10px 18px;border-bottom:1px solid var(--line)}
 .hcard .seg{flex:1;display:flex;gap:4px}
-.hcard .seg button{height:34px;padding:0 14px;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
+.hcard .seg button{height:34px;padding:0 12px;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
 .hcard .seg button[aria-selected=true]{background:#fff;color:#000}
 .hrec .m{color:#636366;font-size:12px}
 .hrec .act{grid-column:2/4;display:flex;gap:16px;font-size:13px;margin-top:4px}
@@ -105,6 +106,7 @@ body.welcome .cv{cursor:grab}
 .card .x.cr{margin-top:auto;background:#fff;color:#000;border-color:#fff}
 .card .x.cr.on{background:transparent;color:#fff;border-color:var(--line)}
 .card .x.cr+.x{margin-top:8px}
+.card .x.pl+.x{margin-top:8px}
 .hcard header .x{width:40px;height:40px;border:0;background:transparent;color:var(--dim);font-size:22px;cursor:pointer}
 .hcard .hl{overflow:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
 .hcard h3{position:sticky;top:0;background:#0c0c0dee;margin:0;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
@@ -128,6 +130,30 @@ body.welcome .cv{cursor:grab}
 .hcard footer{border-top:1px solid var(--line);padding:10px 18px;text-align:center}
 .hcard footer button{border:0;background:transparent;color:#636366;font-size:13px;cursor:pointer;padding:6px}
 .hcard footer button.sure{color:#ff453a}
+.npr{display:flex;justify-content:center;align-items:flex-end;gap:2px;padding:0 16px}
+.npr .np{padding-left:0;padding-right:0}
+.padd{flex:none;width:28px;height:28px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;border-radius:50%;margin-bottom:-6px}
+.padd:hover{color:#fff}.padd[hidden]{display:none}
+.card .x.pl{margin-top:8px}
+/* playlists */
+.hcard .back{display:block;border:0;background:transparent;color:var(--dim);font-size:13px;padding:10px 18px 0;cursor:pointer}
+.hcard .plh{padding:6px 18px 10px;display:flex;align-items:center;gap:10px}
+.hcard .plh h2{flex:1;margin:0;font-size:20px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:text}
+.hcard .plh button,.hcard .pbtn{height:34px;padding:0 16px;border-radius:17px;border:0;background:#fff;color:#000;font-weight:600;font-size:14px;cursor:pointer}
+.hcard input.nm{width:100%;height:40px;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;color:#fff;outline:none}
+.hcard .plh input.nm{flex:1;width:auto}
+.hcard .newp{display:flex;gap:8px;padding:10px 18px}
+.hcard .newp input{flex:1}
+.hcard footer .row2{display:flex;gap:8px}
+.hcard footer .row2 button{flex:1}
+.hrec.tr b{font-weight:500}
+.pick{list-style:none;margin:0;padding:0 0 6px}
+.pick li{display:flex;align-items:center;gap:12px;padding:9px 18px;font-size:14px;cursor:pointer}
+.pick li:hover{background:#ffffff0a}
+.pick li i{flex:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #48484a;display:grid;place-items:center;font-style:normal;font-size:12px;color:#000}
+.pick li[aria-checked=true] i{background:#fff;border-color:#fff}
+.pick li span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick li small{color:#636366;font-size:12px}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes flip{from{transform:rotateY(-90deg);opacity:0}to{transform:none;opacity:1}}
 @media(max-width:600px){.card{grid-template-columns:1fr}}
@@ -141,7 +167,7 @@ body.welcome .cv{cursor:grab}
   <div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
   <input type="search" id="q" placeholder="Search artist or title" aria-label="Search">
   <div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select><select id="sort" aria-label="Sort"><option value="artist">Sort: Artist</option><option value="title">Sort: Title</option><option value="year">Sort: Year</option><option value="added">Sort: Newest</option></select></div>
-  <div class="hrow"><button type="button" class="hbtn" id="hist"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>History</button><button type="button" class="hbtn" id="crate"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Crate</button></div>
+  <div class="hrow"><button type="button" class="hbtn" id="hist"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>History</button><button type="button" class="hbtn" id="crate"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Crate</button><button type="button" class="hbtn" id="pls"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Playlists</button></div>
   <div class="acct" id="acct" hidden><span id="who"></span><a id="refresh" role="button">Refresh</a><a id="signout" role="button">Sign out</a></div>
   <form id="lf" style="display:contents">
   <div id="login" style="display:contents">
@@ -154,7 +180,7 @@ body.welcome .cv{cursor:grab}
 <div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."></div>
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
-<div class="np" id="np"></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
+<div class="npr"><div class="np" id="np"></div><button class="padd" id="padd" aria-label="Add this track to a playlist" hidden>+</button></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
 <div class="wel" id="wel"><h1>Sleeves</h1><p>Browser and player for your Discogs collection (and Wantlist)</p><button type="button" id="wconnect">Connect with Discogs</button><label><input type="checkbox" id="wkeep" checked> Remember on this device</label><div class="msg" id="wmsg" aria-live="polite"></div></div>
 <div id="yt"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
@@ -273,13 +299,15 @@ document.addEventListener('pointerdown',e=>{const pan=$('pan');if(pan.classList.
 
 /* player: plays the YouTube videos Discogs lists for a release */
 let pend=null,errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,playing=false;
+/* queue: set while a playlist plays (its tracks, in order); cur: the track sounding now, for the + button */
+let queue=null,qi=0,qname='',cur=null;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
 function setPlaying(on){playing=on;$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
-    onError:e=>{errs++;if(errs>=tracks.length){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
+    onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
     onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay()}else if(e.data===2)setPlaying(false)}}})}
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
@@ -289,9 +317,9 @@ async function tracksFor(it){
   if(j.uri)it.url=j.uri;
   return it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
 }
-function startTrack(){pend={it:list[playIdx],n:ti,tr:tracks[ti]};$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
+function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
-  const it=list[i];if(!it)return;
+  const it=list[i];if(!it)return;queue=null;
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly. Open it through localhost (see the ⋯ menu).');return}
   /* fast path stays inside the tap, which iPhone needs to allow sound */
   if(it.tracks&&ready){if(!it.tracks.length){setPlaying(false);np('Discogs has no audio for this record.');return}
@@ -313,24 +341,40 @@ let pf;function prefetch(i){clearTimeout(pf);pf=setTimeout(()=>{const it=list[i]
 function toggle(){const i=Math.round(pos);
   const st=player&&ready&&player.getPlayerState?player.getPlayerState():-1;
   if(playIdx>=0&&(st===1||st===3||playing)){player&&ready&&player.pauseVideo();setPlaying(false);return}
-  if(player&&ready&&playIdx===i&&playIdx>=0){player.playVideo();setPlaying(true)}else play(i,0)}
+  if(player&&ready&&(playIdx===i&&playIdx>=0||queue&&playIdx<0&&cur)){player.playVideo();setPlaying(true)}else play(i,0)}
 /* tapping the now-playing line brings back the sleeve that is playing */
 $('np').onclick=()=>{if(playIdx>=0&&list[playIdx])target=playIdx};
 /* skip moves through the playing record's tracks first, then on to the next record.
    It follows the record that is playing, even after swiping elsewhere. When a track
    ends by itself (auto), the carousel only follows if the playing sleeve is in the centre. */
 function next(auto){
+  if(queue){if(qi>=queue.length-1){setPlaying(false);return}
+    qi++;return startQ(auto!==true||Math.round(target)===playIdx)}
   if(playIdx<0||!list[playIdx]){go(1);if(playing)play(Math.round(target),0);return}
   const follow=auto!==true||Math.round(target)===playIdx;
   if(ti<tracks.length-1){if(follow)target=playIdx;return play(playIdx,ti+1)}
   const n=playIdx+1;if(n>=list.length){setPlaying(false);return}
   if(follow)target=n;play(n,0)}
 function prev(){
+  if(queue){if(player&&ready&&(player.getCurrentTime()>3||qi===0))return player.seekTo(0);qi--;return startQ(true)}
   if(playIdx<0||!list[playIdx]){go(-1);if(playing)play(Math.round(target),0);return}
   target=playIdx;
   if(player&&ready&&player.getCurrentTime()>3)return player.seekTo(0);
   if(ti>0)return play(playIdx,ti-1);
   if(playIdx>0){target=playIdx-1;play(playIdx-1,0)}else player&&ready&&player.seekTo(0)}
+/* playlists play from their own saved YouTube ids, so a tap can start at once (iPhone needs that for sound) */
+const recIdx=rid=>rid?list.findIndex(it=>it.id===rid||it.wid===rid):-1;
+function startQ(follow){const e=queue[qi];playIdx=recIdx(e.rid);if(follow&&playIdx>=0)target=playIdx;
+  tracks=[{id:e.v,title:e.tr}];ti=0;cur=e;$('padd').hidden=false;
+  pend={it:{id:e.rid,title:e.title,artist:e.artist,img:e.img},n:e.n-1,tr:{title:e.tr}};
+  $('seek').hidden=false;np(qname+' · '+(qi+1)+'/'+queue.length+'  '+e.tr);player.loadVideoById(e.v);setPlaying(true)}
+async function playList(p,k){if(!p.items.length)return;close();
+  if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly.');return}
+  queue=p.items.slice();qname=p.name;qi=Math.max(0,Math.min(k||0,queue.length-1));
+  if(ready)return startQ(true);
+  np('Loading…');try{await loadYT()}catch(e){np('Couldn’t load the player.');return}
+  ensurePlayer();for(let k=0;k<50&&!ready;k++)await new Promise(r=>setTimeout(r,100));
+  if(!ready){np('Couldn’t load the player.');return}startQ(true)}
 $('pplay').onclick=toggle;$('pnext').onclick=next;$('pprev').onclick=prev;
 if(location.protocol!=='file:')loadYT().then(ensurePlayer).catch(()=>{});
 
@@ -384,9 +428,10 @@ function showHist(which){if(which)tab=which;
   $('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false);
   c.className='hcard';c.innerHTML='';
   const hd=el('header'),seg=el('div','seg');seg.setAttribute('role','tablist');
-  [['hist','History'],['crate','Crate']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);b.onclick=()=>showHist(k);seg.appendChild(b)});
+  [['hist','History'],['crate','Crate'],['pl','Playlists']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);b.onclick=()=>showHist(k);seg.appendChild(b)});
   const x=el('button','x','×');x.setAttribute('aria-label','Close');x.onclick=close;hd.append(seg,x);c.appendChild(hd);
   const box=el('div','hl');c.appendChild(box);
+  if(tab==='pl'){showPl(box,c);ov.classList.add('on');if(!c.querySelector('input'))x.focus();return}
   if(tab==='crate'){const cr=crate().sort((a,b)=>b.t-a.t);
     if(!cr.length)box.appendChild(el('div','empty','Your crate is empty. Open a record’s details and tap Add to Crate to keep what you want to buy or follow.'));
     else{const h3=el('h3','','Saved');h3.appendChild(el('span','',cr.length+(cr.length===1?' record':' records')));box.appendChild(h3)}
@@ -429,7 +474,101 @@ function jumpTo(p){close();
   let i=list.findIndex(m);
   if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild();i=list.findIndex(m)}
   if(i>=0)target=i;else np('That record isn’t in this list.')}
-$('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');
+$('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
+/* playlists: named lists of tracks, kept on this device. Each track keeps its record and its YouTube id */
+const PKEY='rf-pl';
+const pls=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){return[]}};
+const savePls=a=>{try{localStorage.setItem(PKEY,JSON.stringify(a))}catch(e){}};
+const plGet=id=>pls().find(p=>p.id===id);
+function plEdit(id,f){const a=pls(),p=a.find(x=>x.id===id);if(p){f(p);savePls(a)}return p}
+function plNew(name){const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:name||'New playlist',t:Date.now(),items:[]};savePls([...pls(),p]);return p}
+const plCount=n=>n+(n===1?' track':' tracks');
+/* a short note flashed on the now-playing line, then the line goes back to what it said */
+function flash(t){const o=$('np').textContent;np(t);setTimeout(()=>{if($('np').textContent===t)np(o)},2600)}
+let plOpen=null;
+/* "name it" row: a text box and a button; used for new playlists */
+function nameRow(btn,done){const w=el('div','newp'),i=el('input','nm');i.placeholder='Playlist name';i.maxLength=60;i.enterKeyHint='done';
+  const b=el('button','pbtn',btn);const go=()=>{const v=i.value.trim();if(v)done(v)};b.onclick=go;i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go()};
+  w.append(i,b);setTimeout(()=>i.focus(),50);return w}
+function showPl(box,c){
+  const p=plOpen&&plGet(plOpen);
+  if(!p){plOpen=null;const a=pls().sort((x,y)=>y.t-x.t);
+    if(!a.length)box.appendChild(el('div','empty','No playlists yet. Make one below, then add tracks with + next to the playing track, or from a record’s details.'));
+    else{const h3=el('h3','','Playlists');h3.appendChild(el('span','',a.length+(a.length===1?' playlist':' playlists')));box.appendChild(h3)}
+    a.forEach(q=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;const f=q.items[0]||{title:q.name,artist:''};
+      const arts=[...new Set(q.items.map(e=>e.artist))];
+      r.append(thumb({img:f.img,title:f.title||q.name,artist:f.artist||''}),el('b','',q.name),el('time','',plCount(q.items.length)),el('div','a',arts.slice(0,3).join(', ')+(arts.length>3?'…':'')));
+      const act=el('div','act');
+      if(q.items.length){const pa=el('a','','Play');pa.setAttribute('role','button');pa.onclick=e=>{e.stopPropagation();playList(q,0)};act.appendChild(pa)}
+      r.appendChild(act);const op=()=>{plOpen=q.id;showHist('pl')};r.onclick=op;r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();op()}};box.appendChild(r)});
+    const f=el('footer'),b=el('button','exp','New playlist');
+    b.onclick=()=>{f.replaceWith(Object.assign(el('footer'),{style:'padding:0'}));c.lastChild.appendChild(nameRow('Create',v=>{plOpen=plNew(v).id;showHist('pl')}))};
+    f.appendChild(b);c.appendChild(f);return}
+  const bk=el('button','back','‹ Playlists');bk.onclick=()=>{plOpen=null;showHist('pl')};box.appendChild(bk);
+  const hd=el('div','plh'),nm=el('h2','',p.name);nm.title='Rename';
+  /* tap the name to rename */
+  nm.onclick=()=>{const i=el('input','nm');i.value=p.name;i.maxLength=60;i.enterKeyHint='done';
+    const done=()=>{const v=i.value.trim();if(v&&v!==p.name)plEdit(p.id,q=>{q.name=v});showHist('pl')};
+    i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done();if(e.key==='Escape')showHist('pl')};i.onblur=done;nm.replaceWith(i);i.focus();i.select()};
+  hd.appendChild(nm);
+  if(p.items.length){const pb=el('button','','Play');pb.onclick=()=>playList(p,0);hd.appendChild(pb)}
+  box.appendChild(hd);
+  if(!p.items.length)box.appendChild(el('div','empty','Empty. While a record plays, tap + next to the track name to add it here.'));
+  else{const h3=el('h3','','Tracks');h3.appendChild(el('span','',plCount(p.items.length)));box.appendChild(h3)}
+  p.items.forEach((e,k)=>{const r=el('div','hrec tr');r.setAttribute('role','button');r.tabIndex=0;
+    r.append(thumb(e),el('b','',e.tr||'Track '+e.n),el('time','',String(k+1)),el('div','a',e.artist+' – '+e.title));
+    const act=el('div','act'),pa=el('a','','Play');pa.setAttribute('role','button');pa.onclick=ev=>{ev.stopPropagation();playList(p,k)};act.appendChild(pa);
+    if(k>0){const up=el('a','','Move up');up.setAttribute('role','button');up.onclick=ev=>{ev.stopPropagation();plEdit(p.id,q=>{q.items.splice(k-1,0,q.items.splice(k,1)[0])});showHist('pl')};act.appendChild(up)}
+    const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=ev=>{ev.stopPropagation();plEdit(p.id,q=>{q.items.splice(k,1)});showHist('pl')};act.appendChild(rm);
+    r.appendChild(act);r.onclick=()=>playList(p,k);r.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();playList(p,k)}};box.appendChild(r)});
+  const f=el('footer'),row=el('div','row2');
+  if(p.items.length){const ex=el('button','exp','Export');ex.onclick=()=>exportPl(p,ex);row.appendChild(ex)}
+  const del=el('button','','Delete playlist');
+  del.onclick=()=>{if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='Tap again to delete';return}
+    savePls(pls().filter(q=>q.id!==p.id));plOpen=null;showHist('pl')};
+  row.appendChild(del);f.appendChild(row);c.appendChild(f)}
+/* a playlist as a plain note, with each record's Discogs link (Discogs' API can't create Lists, so this is the way across) */
+function plText(p){const recs=[];p.items.forEach(e=>{if(e.rid&&!recs.some(r=>r.rid===e.rid))recs.push(e)});
+  return p.name+' – exported '+dmy(Date.now())+'\n\n'+p.items.map((e,k)=>(k+1)+'. '+e.artist+' – '+(e.tr||'Track '+e.n)+' (from '+e.title+')').join('\n')+
+    (recs.length?'\n\nRecords on Discogs:\n'+recs.map(e=>e.artist+' – '+e.title+'\n   https://www.discogs.com/release/'+e.rid).join('\n'):'')}
+async function exportPl(p,b){const text=plText(p);
+  if(navigator.share){try{await navigator.share({title:p.name,text});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);b.textContent='Copied ✓'}catch(e){b.textContent='Couldn’t copy'}
+  setTimeout(()=>{b.textContent='Export'},2000)}
+/* the picker: choose tracks (all, or just the one playing), then the playlist they go into */
+function picker(rec,trs,sel){const c=$('card');
+  $('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false);
+  c.className='hcard';c.innerHTML='';
+  const hd=el('header'),t=el('div','seg');t.appendChild(Object.assign(el('button','','Add to Playlist'),{tabIndex:-1}));t.firstChild.setAttribute('aria-selected',true);
+  const x=el('button','x','×');x.setAttribute('aria-label','Close');x.onclick=close;hd.append(t,x);c.appendChild(hd);
+  const box=el('div','hl');c.appendChild(box);
+  const h3=el('h3','',rec.title);h3.appendChild(el('span','',rec.artist));box.appendChild(h3);
+  const ul=el('ul','pick');box.appendChild(ul);
+  const on=new Set(sel);let msg='';
+  const draw=()=>{ul.innerHTML='';
+    if(!trs){ul.appendChild(el('li','','Loading tracks…'));return}
+    if(!trs.length){ul.appendChild(el('li','',msg||'Discogs has no audio for this record.'));return}
+    trs.forEach((e,k)=>{const li=el('li');li.setAttribute('role','checkbox');li.setAttribute('aria-checked',on.has(k));li.tabIndex=0;
+      li.append(el('i','',on.has(k)?'✓':''),el('span','',e.tr||'Track '+e.n));
+      const tg=()=>{on.has(k)?on.delete(k):on.add(k);draw()};li.onclick=tg;li.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.stopPropagation();tg()}};ul.appendChild(li)})};
+  draw();
+  const h4=el('h3','','Into');box.appendChild(h4);
+  const add=p=>{const pick=trs?trs.filter((e,k)=>on.has(k)):[];if(!pick.length){flash('Choose a track first.');return}
+    plEdit(p.id,q=>{pick.forEach(e=>q.items.push(Object.assign({},rec,e)));q.t=Date.now()});close();
+    flash((pick.length===1?'Added to ':'Added '+pick.length+' tracks to ')+p.name)};
+  const a=pls().sort((x,y)=>y.t-x.t),lst=el('ul','pick');box.appendChild(lst);
+  a.forEach(p=>{const li=el('li');li.setAttribute('role','button');li.tabIndex=0;li.append(el('span','',p.name),el('small','',plCount(p.items.length)));
+    li.onclick=()=>add(p);li.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();add(p)}};lst.appendChild(li)});
+  box.appendChild(nameRow(a.length?'New':'Create',v=>add(plNew(v))));
+  ov.classList.add('on');
+  return(v,m)=>{trs=v;msg=m||'';if(!sel.length)trs.forEach((e,k)=>on.add(k));draw()}}
+/* + next to the playing track adds just that track */
+$('padd').onclick=()=>{if(!cur)return;const{v,tr,n,...rec}=cur;picker(rec,[{v,tr,n}],[0])};
+/* from a record's details: all its tracks, ticked; untick what you don't want */
+function pickFor(it){const rec={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||''};
+  const fill=picker(rec,null,[]);
+  tracksFor(it).then(t=>fill(t.map((x,k)=>({v:x.id,tr:x.title||'',n:k+1})))).catch(e=>fill([],e.message==='notoken'?'Sign in to Discogs under \u22ef first.':'Couldn\u2019t load this record\u2019s tracks.'))}
+
 
 /* detail card */
 function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='card';c.innerHTML='';
@@ -443,6 +582,7 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='c
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
   cbSet(inCrate(it));cb.onclick=()=>cbSet(toggleCrate(it));inf.appendChild(cb);
+  const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);inf.appendChild(pb);
   const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){ov.classList.remove('on');stage.focus()}
