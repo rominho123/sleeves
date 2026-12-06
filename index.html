@@ -80,9 +80,6 @@ button,input,select{font:inherit;color:inherit}
 .prog i::after{content:"";position:absolute;right:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#fff;opacity:0;transition:opacity .15s}
 .prog:hover i::after,.prog.on i::after{opacity:1}
 #yt{position:fixed;left:-20px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
-/* while YouTube plays an ad, the player shows so its own Skip button can be pressed */
-#yt.ad{left:50%;top:50%;width:min(320px,90vw);height:200px;transform:translate(-50%,-50%);opacity:1;pointer-events:auto;z-index:60;border-radius:10px;box-shadow:0 0 0 1px var(--line),0 20px 60px #000}
-.adl{position:fixed;left:50%;top:calc(50% - 124px);transform:translateX(-50%);z-index:60;font-size:12px;color:var(--dim);white-space:nowrap}.adl[hidden]{display:none}
 /* welcome: first launch, before Discogs is connected */
 .wel{display:none;text-align:center;padding:0 24px calc(18px + env(safe-area-inset-bottom));flex-direction:column;align-items:center;gap:6px}
 body.welcome .wel{display:flex;animation:rise 1.2s .2s cubic-bezier(.2,.8,.2,1) both}
@@ -191,7 +188,7 @@ body.welcome .cv{cursor:grab}
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
 <div class="npr"><div class="np" id="np"></div><button class="padd" id="padd" aria-label="Add this track to a playlist" hidden>+</button></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
 <div class="wel" id="wel"><h1>Sleeves</h1><p>Browser and player for your Discogs collection (and Wantlist)</p><button type="button" id="wconnect">Connect with Discogs</button><label><input type="checkbox" id="wkeep" checked> Remember on this device</label><div class="msg" id="wmsg" aria-live="polite"></div></div>
-<div id="yt"></div><div class="adl" id="adl" hidden>YouTube ad · tap Skip when it appears</div>
+<div id="yt"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 <script type="application/json" id="snapshot">[]</script>
 <script>
@@ -318,16 +315,6 @@ function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
     onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay()}else if(e.data===2)setPlaying(false)}}})}
-/* ads: the player sits hidden, so an ad would play unseen with no way to skip it.
-   If a track is meant to play but its time stays at 0 for 3 s, YouTube is showing
-   an ad (or still loading): show the player so its own Skip button can be pressed,
-   and hide it again as soon as the song's time moves. Nothing is skipped for you. */
-let adFrom=0,adOn=false;
-function showAd(on){if(on===adOn)return;adOn=on;const f=$('yt');if(f)f.classList.toggle('ad',on);$('adl').hidden=!on}
-setInterval(()=>{if(!player||!ready||!adFrom||!player.getPlayerState)return;
-  const st=player.getPlayerState(),t=player.getCurrentTime()||0;
-  if(t>.3||st===0||st===5){if(adOn)showAd(false);if(t>.3)adFrom=0;return}
-  if(!adOn&&playing&&st!==2&&performance.now()-adFrom>3000)showAd(true)},500);
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const r=await dget('/releases/'+it.id);
@@ -336,7 +323,7 @@ async function tracksFor(it){
   if(j.uri)it.url=j.uri;
   return it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
 }
-function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);adFrom=performance.now();player.loadVideoById(tracks[ti].id);setPlaying(true)}
+function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly. Open it through localhost (see the ⋯ menu).');return}
@@ -386,7 +373,7 @@ const recIdx=rid=>rid?list.findIndex(it=>it.id===rid||it.wid===rid):-1;
 function startQ(follow){const e=queue[qi];playIdx=recIdx(e.rid);if(follow&&playIdx>=0)target=playIdx;
   tracks=[{id:e.v,title:e.tr}];ti=0;cur=e;$('padd').hidden=false;
   pend={it:{id:e.rid,title:e.title,artist:e.artist,img:e.img},n:e.n-1,tr:{title:e.tr}};
-  $('seek').hidden=false;np(qname+' · '+(qi+1)+'/'+queue.length+'  '+e.tr);adFrom=performance.now();player.loadVideoById(e.v);setPlaying(true)}
+  $('seek').hidden=false;np(qname+' · '+(qi+1)+'/'+queue.length+'  '+e.tr);player.loadVideoById(e.v);setPlaying(true)}
 async function playList(p,k){if(!p.items.length)return;close();
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly.');return}
   queue=p.items.slice();qname=p.name;qi=Math.max(0,Math.min(k||0,queue.length-1));
