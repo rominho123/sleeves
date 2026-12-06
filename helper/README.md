@@ -13,3 +13,13 @@ It used to run on Cloudflare Workers, but Discogs answers 429 (too many requests
    - `APP_URL`: `https://rominho123.github.io/sleeves/`
 3. Deploy, then set the Discogs app's Callback URL to `https://<your-project>.vercel.app/callback`.
 4. Put the helper's address in `HELPER` near the top of `index.html`.
+
+## Save History, Crate and Playlists to the account
+
+So that every device (Safari, the home-screen app, a computer) shows the same History, Crate and Playlists, the helper keeps them per Discogs account in a free Redis store:
+
+1. In the Vercel project, open **Storage**, choose **Create Database** (or Browse Marketplace) > **Upstash for Redis**, pick the free plan and create it.
+2. Connect it to this project (all environments). Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` by itself.
+3. Redeploy the helper. Its home page then says "Account sync: on".
+
+Without a store, Sleeves keeps working and saves everything on each device only.

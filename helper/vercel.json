@@ -4,6 +4,7 @@
     { "source": "/covers", "destination": "/api?__p=/covers" },
     { "source": "/diag", "destination": "/api?__p=/diag" },
     { "source": "/login", "destination": "/api?__p=/login" },
+    { "source": "/sync", "destination": "/api?__p=/sync" },
     { "source": "/callback", "destination": "/api?__p=/callback" },
     { "source": "/api/:path*", "destination": "/api?__p=/api/:path*" }
   ]

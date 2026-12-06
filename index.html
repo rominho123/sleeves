@@ -386,12 +386,59 @@ async function playList(p,k){if(!p.items.length)return;close();
 $('pplay').onclick=toggle;$('pnext').onclick=next;$('pprev').onclick=prev;
 if(location.protocol!=='file:')loadYT().then(ensurePlayer).catch(()=>{});
 
+/* account sync: History, Crate and Playlists are saved to the Discogs account through the helper,
+   so the home-screen app, Safari and other devices all see the same. This device keeps a copy and works offline. */
+const QKEY='rf-hpend',DKEY='rf-del',SKEY='rf-sync',HMAX=5000;
+const jget=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'null')||d}catch(e){return d}};
+const jset=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const crateKey=r=>r.id?'i'+r.id:'t'+r.title+'|'+r.artist;
+const playKey=e=>e.t+'|'+e.id+'|'+e.n;
+/* merging never loses anything: both sides are kept, the newer copy wins, and something deleted stays deleted
+   unless it was added again later (the helper merges the same way) */
+const maxMap=(a,b)=>{const o={...(a||{})};for(const[k,v]of Object.entries(b||{}))if(!(o[k]>=v))o[k]=v;return o};
+function pickBy(arr,key,better){const m=new Map();for(const x of arr){if(!x||typeof x!=='object')continue;const k=key(x),y=m.get(k);m.set(k,y?better(y,x):x)}return[...m.values()]}
+const plTime=p=>p.u||p.t||0;
+function mergeDoc(a,b){a=a||{};b=b||{};
+  const hclr=Math.max(+a.hclr||0,+b.hclr||0),cdel=maxMap(a.cdel,b.cdel),pdel=maxMap(a.pdel,b.pdel);
+  const crate=pickBy([...(a.crate||[]),...(b.crate||[])],crateKey,(x,y)=>((y.t||0)>(x.t||0)||((y.t||0)===(x.t||0)&&y.tracks&&!x.tracks)?y:x)).filter(r=>!(cdel[crateKey(r)]>=(r.t||0)));
+  const pl=pickBy([...(a.pl||[]),...(b.pl||[])],p=>p.id,(x,y)=>plTime(y)>plTime(x)?y:x).filter(p=>p.id&&!(pdel[p.id]>=plTime(p)));
+  return{hclr,cdel,pdel,crate,pl}}
+const localDoc=()=>{const d=jget(DKEY,{});return{hclr:d.h||0,cdel:d.c||{},pdel:d.p||{},crate:jget('rf-crate',[]),pl:jget('rf-pl',[])}};
+let syncing=false,again=false,syncT=0,noStore=false;
+function touch(){clearTimeout(syncT);syncT=setTimeout(sync,1500)}
+async function sync(){
+  if(!dc||!HELPER||noStore||location.protocol==='file:')return;
+  let u='';try{u=(localStorage.getItem('rf-user')||'').toLowerCase()}catch(e){}if(!u)return;
+  if(syncing){again=true;return}syncing=true;
+  try{const st=jget(SKEY,{}),first=st.u!==u;
+    /* the first time this account syncs on this device, everything saved here goes up and joins what's there */
+    const pend=first?jget('rf-hist',[]):jget(QKEY,[]);
+    const r=await fetch(HELPER+'/sync',{method:'POST',headers:{'X-Sleeves-Auth':dc,'Content-Type':'text/plain'},
+      body:JSON.stringify({hgen:first?'':st.hgen,hn:first?0:st.hn,hadd:pend,doc:localDoc()})});
+    if(r.status===503){noStore=true;return}
+    if(!r.ok)return;
+    const j=await r.json();
+    /* things may have changed here while the answer was on its way, so merge into what's here now */
+    const before=JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')]);
+    const m=mergeDoc(localDoc(),j.doc);
+    jset(DKEY,{h:m.hclr,c:m.cdel,p:m.pdel});jset('rf-crate',m.crate);jset('rf-pl',m.pl);
+    const sent=new Set(pend.map(playKey));jset(QKEY,jget(QKEY,[]).filter(e=>!sent.has(playKey(e))));
+    const hs=new Map();[...jget('rf-hist',[]),...(j.h||[])].forEach(e=>{if(e&&e.t>m.hclr)hs.set(playKey(e),e)});
+    jset('rf-hist',[...hs.values()].sort((a,b)=>a.t-b.t).slice(-HMAX));
+    jset(SKEY,{u,hgen:j.hgen,hn:j.hn});
+    if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')])!==before)synced()}
+  catch(e){}finally{syncing=false;if(again){again=false;touch()}}}
+/* new things arrived from another device: refresh what's on screen (but not while something is being typed) */
+function synced(){caption();
+  if(ov.classList.contains('on')&&$('card').className==='hcard'&&!$('card').querySelector('input')&&$('card').querySelector('.seg button[aria-selected="true"]')?.textContent!=='Add to Playlist')showHist()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+
 /* listening history: every track that starts playing is saved on this device, grouped by day when shown */
-const HKEY='rf-hist',HMAX=5000;
+const HKEY='rf-hist';
 const hist=()=>{try{return JSON.parse(localStorage.getItem(HKEY)||'[]')}catch(e){return[]}};
 function logPlay(){const p=pend;pend=null;if(!p||!p.it||!p.tr)return;
   const it=p.it,h=hist();h.push({t:Date.now(),id:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',n:p.n+1,tr:p.tr.title||''});
-  try{localStorage.setItem(HKEY,JSON.stringify(h.slice(-HMAX)))}catch(e){}}
+  try{localStorage.setItem(HKEY,JSON.stringify(h.slice(-HMAX)));localStorage.setItem(QKEY,JSON.stringify([...jget(QKEY,[]),h[h.length-1]].slice(-HMAX)))}catch(e){}touch()}
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
 function dayName(t){const k=dayKey(t),now=Date.now();
   return k===dayKey(now)?'Today':dmy(t)}
@@ -402,12 +449,14 @@ const openDays=new Set([dayKey(Date.now())]);
 /* the crate: records saved from the detail card to buy or follow later, also kept on this device */
 const CKEY='rf-crate';
 const crate=()=>{try{return JSON.parse(localStorage.getItem(CKEY)||'[]')}catch(e){return[]}};
-const saveCrate=c=>{c=c.filter((x,i)=>c.findIndex(y=>sameRec(y,x))===i);try{localStorage.setItem(CKEY,JSON.stringify(c))}catch(e){}};
+const saveCrate=c=>{c=c.filter((x,i)=>c.findIndex(y=>sameRec(y,x))===i);try{localStorage.setItem(CKEY,JSON.stringify(c))}catch(e){}touch()};
+/* something taken out of the crate: remembered, so syncing with another device doesn't bring it back */
+const uncrate=r=>{const d=jget(DKEY,{});d.c=d.c||{};d.c[crateKey(r)]=Date.now();jset(DKEY,d)};
 const sameRec=(a,b)=>a.id?a.id===b.id:a.title===b.title&&a.artist===b.artist;
 const inCrate=it=>crate().some(c=>sameRec(c,{id:it.id||it.wid||0,title:it.title,artist:it.artist}));
 function toggleCrate(it){const r={id:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',label:it.label||'',year:it.year||0,url:it.url||'',t:Date.now()};
   if(it.tracks)r.tracks=it.tracks.map(t=>t.title);
-  const c=crate(),i=c.findIndex(x=>sameRec(x,r));if(i>=0)c.splice(i,1);else c.push(r);saveCrate(c);
+  const c=crate(),i=c.findIndex(x=>sameRec(x,r));if(i>=0){uncrate(c[i]);c.splice(i,1)}else c.push(r);saveCrate(c);
   if(i<0&&!r.tracks)fillTracks();return i<0}
 /* the export lists each record's tracks; look up any the crate doesn't have yet, quietly, in the background */
 let filling=false;
@@ -449,7 +498,7 @@ function showHist(which){if(which)tab=which;
       const meta=[p.label,p.year||''].filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
       const act=el('div','act');
       if(p.id){const a=el('a','','Discogs');a.href=discogsUrl(p);a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
-      const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=e=>{e.stopPropagation();saveCrate(crate().filter(x=>!sameRec(x,p)));showHist()};act.appendChild(rm);
+      const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=e=>{e.stopPropagation();uncrate(p);saveCrate(crate().filter(x=>!sameRec(x,p)));showHist()};act.appendChild(rm);
       r.appendChild(act);
       r.onclick=()=>jumpTo(p);r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();jumpTo(p)}};box.appendChild(r)});
     if(cr.length){const f=el('footer'),b=el('button','exp','Export');b.onclick=()=>exportCrate(b);f.appendChild(b);c.appendChild(f);fillTracks()}
@@ -475,7 +524,7 @@ function showHist(which){if(which)tab=which;
   sum();
   if(h.length){const f=el('footer'),b=el('button','','Clear history');
     b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to clear all';return}
-      try{localStorage.removeItem(HKEY)}catch(e){}showHist()};f.appendChild(b);c.appendChild(f)}
+      const d=jget(DKEY,{});d.h=Date.now();jset(DKEY,d);try{localStorage.removeItem(HKEY);localStorage.removeItem(QKEY)}catch(e){}touch();showHist()};f.appendChild(b);c.appendChild(f)}
   ov.classList.add('on');x.focus()}
 /* a tap on a record in the history brings its sleeve to the centre */
 function jumpTo(p){close();
@@ -495,13 +544,13 @@ function withBdg(txt,it){const b=el('b','',txt);b.appendChild(badges(it));return
 /* playlists: named lists of tracks, kept on this device. Each track keeps its record and its YouTube id */
 const PKEY='rf-pl';
 const pls=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){return[]}};
-const savePls=a=>{try{localStorage.setItem(PKEY,JSON.stringify(a))}catch(e){}};
+const savePls=a=>{try{localStorage.setItem(PKEY,JSON.stringify(a))}catch(e){}touch()};
 const plKey=e=>(e.rid||e.title)+'|'+e.v;
 /* a track is in a playlist once; this also tidies any repeats saved before */
 {const a=pls();let ch=false;a.forEach(p=>{const n=p.items.filter((e,i)=>p.items.findIndex(x=>plKey(x)===plKey(e))===i);if(n.length!==p.items.length){p.items=n;ch=true}});if(ch)savePls(a)}
 const plGet=id=>pls().find(p=>p.id===id);
-function plEdit(id,f){const a=pls(),p=a.find(x=>x.id===id);if(p){f(p);savePls(a)}return p}
-function plNew(name){const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:name||'New playlist',t:Date.now(),items:[]};savePls([...pls(),p]);return p}
+function plEdit(id,f){const a=pls(),p=a.find(x=>x.id===id);if(p){f(p);p.u=Date.now();savePls(a)}return p}
+function plNew(name){const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:name||'New playlist',t:Date.now(),u:Date.now(),items:[]};savePls([...pls(),p]);return p}
 const plCount=n=>n+(n===1?' track':' tracks');
 /* a short note flashed on the now-playing line, then the line goes back to what it said */
 function flash(t){const o=$('np').textContent;np(t);setTimeout(()=>{if($('np').textContent===t)np(o)},2600)}
@@ -545,7 +594,7 @@ function showPl(box,c){
   if(p.items.length){const ex=el('button','exp','Export');ex.onclick=()=>exportPl(p,ex);row.appendChild(ex)}
   const del=el('button','','Delete playlist');
   del.onclick=()=>{if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='Tap again to delete';return}
-    savePls(pls().filter(q=>q.id!==p.id));plOpen=null;showHist('pl')};
+    const d=jget(DKEY,{});d.p=d.p||{};d.p[p.id]=Date.now();jset(DKEY,d);savePls(pls().filter(q=>q.id!==p.id));plOpen=null;showHist('pl')};
   row.appendChild(del);f.appendChild(row);c.appendChild(f)}
 /* a playlist as a plain note, with each record's Discogs link (Discogs' API can't create Lists, so this is the way across) */
 function plText(p){const recs=[];p.items.forEach(e=>{if(e.rid&&!recs.some(r=>r.rid===e.rid))recs.push(e)});
@@ -711,6 +760,7 @@ let back='';{const h=new URLSearchParams(location.hash.slice(1));
     else{setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
 showAcct();size();rebuild();if(welcome()){pos=target=firstAt();idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
 if(back&&!snap.length)loadUser(back);else if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
+sync();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
