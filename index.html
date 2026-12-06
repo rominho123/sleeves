@@ -334,6 +334,8 @@ async function play(i,t){
   try{tracks=await tracksFor(it)}catch(e){setPlaying(false);
     np(e.message==='notoken'?'Sign in to Discogs under ⋯ to play music.':e.message==='none'?'Nothing to play for this record.':/fetch|network/i.test(e.message)?'Couldn’t reach Discogs.':e.message);return}
   if(!tracks.length){setPlaying(false);np('Discogs has no audio for this record.');return}
+  /* the list may have been refreshed while we waited for Discogs: find the record again */
+  i=idxOf(it);if(i<0)return;
   playIdx=i;ti=Math.max(0,Math.min(t||0,tracks.length-1));
   try{await loadYT()}catch(e){np('Couldn’t load the player.');return}
   ensurePlayer();for(let k=0;k<50&&!ready;k++)await new Promise(r=>setTimeout(r,100));
@@ -479,7 +481,7 @@ function showHist(which){if(which)tab=which;
 function jumpTo(p){close();
   const m=it=>p.id?(it.id===p.id||it.wid===p.id):it.title===p.title&&it.artist===p.artist;
   let i=list.findIndex(m);
-  if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild();i=list.findIndex(m)}
+  if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild(true);i=list.findIndex(m)}
   if(i>=0)target=i;else np('That record isn’t in this list.')}
 $('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
 /* small marks next to a record's name: in the Crate (box) and in a playlist (notes) */
@@ -608,10 +610,12 @@ function close(){ov.classList.remove('on');shown=-1;stage.focus()}
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
 /* list */
+const recKey=it=>it.id||it.wid?'#'+(it.id||it.wid):it.title+'|'+it.artist;
+function idxOf(it){const i=list.indexOf(it);if(i>=0)return i;const k=recKey(it);return list.findIndex(x=>recKey(x)===k)}
 function rebuild(keep){
   document.body.classList.toggle('welcome',all===samples);
   const pl=list[playIdx];
-  const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(pos)];
+  const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(target)];
   fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value;
   list=all.filter(it=>(!q||(it.artist+' '+it.title).toLowerCase().includes(q))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
@@ -619,9 +623,13 @@ function rebuild(keep){
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
   else if(s==='year')list.sort((a,b)=>(a.year||9999)-(b.year||9999));
   else list.sort((a,b)=>b.added-a.added);
-  let i=keep&&cur?list.indexOf(cur):-1;if(i<0)i=0;
+  /* a background refresh brings fresh copies of the same records, so find them by id, not by object;
+     otherwise the carousel (and the playing record) would fall back to the first sleeve */
+  let i=keep&&cur?idxOf(cur):-1;
+  /* a signed-in list opens on a random record, so it doesn't always start on the same sleeve */
+  if(i<0)i=!keep&&all!==samples&&list.length?Math.floor(Math.random()*list.length):0;
   pos=target=i;vel=0;shown=-1;els.forEach(e=>e.dataset.i='-1');
-  if(playIdx>=0)playIdx=pl?list.indexOf(pl):-1;
+  if(playIdx>=0)playIdx=pl?idxOf(pl):-1;
 }
 $('q').oninput=()=>rebuild(true);$('sort').onchange=()=>rebuild(true);
 ['fg','fs','fy'].forEach(id=>$(id).onchange=()=>rebuild(true));
