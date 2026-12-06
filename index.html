@@ -29,7 +29,13 @@ button,input,select{font:inherit;color:inherit}
 .cv img{width:100%;height:100%;object-fit:cover;display:block;background:#111;pointer-events:none;-webkit-box-reflect:below 1px linear-gradient(transparent 55%,#ffffff55)}
 .cv::after{content:"";position:absolute;inset:0;background:#000;opacity:var(--sh,0);pointer-events:none}
 .cap{text-align:center;padding:0 16px;min-height:52px}
-.cap .t{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cap .t{font-weight:600;font-size:16px;display:flex;justify-content:center;align-items:center;gap:6px}
+.cap .t .tt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bdg{flex:none;display:inline-flex;gap:4px;color:var(--dim);vertical-align:-1px}
+.bdg:empty{display:none}
+.bdg svg{display:block}
+.hrec b .bdg{margin-left:6px}
+.card h2 .bdg{margin-left:8px;vertical-align:1px}
 .cap .m{color:#636366;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cap{min-height:70px}
 .cap .a{color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -253,7 +259,7 @@ let shown=-1;
 function caption(){
   const i=Math.max(0,Math.min(list.length-1,Math.round(pos)));if(i===shown)return;shown=i;
   const it=list[i];prefetch(i);
-  $('ct').textContent=it?it.title:'No records';$('ca').textContent=it?it.artist:'';$('cm').textContent=it?[it.label,it.year||''].filter(Boolean).join(' · '):'';
+  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?[it.label,it.year||''].filter(Boolean).join(' · '):'';
 }
 function tick(now){
   const dt=Math.min(.05,(now-last)/1000||.016);last=now;
@@ -394,7 +400,7 @@ const openDays=new Set([dayKey(Date.now())]);
 /* the crate: records saved from the detail card to buy or follow later, also kept on this device */
 const CKEY='rf-crate';
 const crate=()=>{try{return JSON.parse(localStorage.getItem(CKEY)||'[]')}catch(e){return[]}};
-const saveCrate=c=>{try{localStorage.setItem(CKEY,JSON.stringify(c))}catch(e){}};
+const saveCrate=c=>{c=c.filter((x,i)=>c.findIndex(y=>sameRec(y,x))===i);try{localStorage.setItem(CKEY,JSON.stringify(c))}catch(e){}};
 const sameRec=(a,b)=>a.id?a.id===b.id:a.title===b.title&&a.artist===b.artist;
 const inCrate=it=>crate().some(c=>sameRec(c,{id:it.id||it.wid||0,title:it.title,artist:it.artist}));
 function toggleCrate(it){const r={id:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',label:it.label||'',year:it.year||0,url:it.url||'',t:Date.now()};
@@ -437,7 +443,7 @@ function showHist(which){if(which)tab=which;
     else{const h3=el('h3','','Saved');h3.appendChild(el('span','',cr.length+(cr.length===1?' record':' records')));box.appendChild(h3)}
     cr.forEach(p=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
       const d=new Date(p.t);
-      r.append(thumb(p),el('b','',p.title),el('time','',dmy(p.t)),el('div','a',p.artist));
+      r.append(thumb(p),withBdg(p.title,{id:p.id,title:p.title,artist:p.artist}),el('time','',dmy(p.t)),el('div','a',p.artist));
       const meta=[p.label,p.year||''].filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
       const act=el('div','act');
       if(p.id){const a=el('a','','Discogs');a.href=discogsUrl(p);a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
@@ -449,20 +455,21 @@ function showHist(which){if(which)tab=which;
   const h=hist().sort((a,b)=>b.t-a.t);
   if(!h.length)box.appendChild(el('div','empty','Nothing played yet. Tracks you play show up here, day by day.'));
   /* newest day first; in a day, plays in a row from the same record are one entry */
-  let day='',grp=null,head=null,sec=null,recs=0,trs=0;
+  let day='',grp=null,head=null,sec=null,recs=0,trs=0,seen=new Map();
   const sum=()=>{if(head)head.lastChild.textContent=recs+(recs===1?' record · ':' records · ')+trs+(trs===1?' track':' tracks')};
   h.forEach(p=>{const k=dayKey(p.t);
-    if(k!==day){sum();day=k;grp=null;recs=trs=0;
+    if(k!==day){sum();day=k;grp=null;recs=trs=0;seen=new Map();
       sec=el('details','day');sec.open=openDays.has(k);const dk=k;sec.ontoggle=()=>{sec.open?openDays.add(dk):openDays.delete(dk)};
       head=el('summary','',dayName(p.t));head.appendChild(el('span'));sec.appendChild(head);box.appendChild(sec)}
-    trs++;
-    if(!grp||grp.id!==p.id||grp.title!==p.title){recs++;
+    /* a record shows once a day, at its latest play, with each of its tracks listed once */
+    const rk=p.id?'i'+p.id:'t'+p.title+'|'+p.artist;grp=seen.get(rk)||null;
+    if(!grp){recs++;
       const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
-      const ol=el('ol');r.append(thumb(p),el('b','',p.title),el('time','',new Date(p.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})),el('div','a',p.artist),ol);
+      const ol=el('ol');r.append(thumb(p),withBdg(p.title,{id:p.id,title:p.title,artist:p.artist}),el('time','',new Date(p.t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})),el('div','a',p.artist),ol);
       r.onclick=()=>jumpTo(p);r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();jumpTo(p)}};
-      grp={id:p.id,title:p.title,ol,seen:new Set()};sec.appendChild(r)}
+      grp={ol,seen:new Set()};seen.set(rk,grp);sec.appendChild(r)}
     /* newest first, so a track played twice is listed once */
-    const key=p.n+'|'+p.tr;if(!grp.seen.has(key)){grp.seen.add(key);grp.ol.prepend(el('li','',p.n+'. '+(p.tr||'Track '+p.n)))}});
+    const key=p.n+'|'+p.tr;if(!grp.seen.has(key)){grp.seen.add(key);trs++;grp.ol.prepend(el('li','',p.n+'. '+(p.tr||'Track '+p.n)))}});
   sum();
   if(h.length){const f=el('footer'),b=el('button','','Clear history');
     b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to clear all';return}
@@ -475,10 +482,21 @@ function jumpTo(p){close();
   if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild();i=list.findIndex(m)}
   if(i>=0)target=i;else np('That record isn’t in this list.')}
 $('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
+/* small marks next to a record's name: in the Crate (box) and in a playlist (notes) */
+const ICR='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  IPL='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const inPl=it=>{const rid=it.id||it.wid||0;return pls().some(p=>p.items.some(e=>rid?e.rid===rid:e.title===it.title&&e.artist===it.artist))};
+function badges(it){const s=document.createElement('span');s.className='bdg';let h='',t=[];
+  if(inCrate(it)){h+=ICR;t.push('In your Crate')}if(inPl(it)){h+=IPL;t.push('In a playlist')}
+  s.innerHTML=h;if(t.length){s.title=t.join(' \u00b7 ');s.setAttribute('role','img');s.setAttribute('aria-label',s.title)}return s}
+function withBdg(txt,it){const b=el('b','',txt);b.appendChild(badges(it));return b}
 /* playlists: named lists of tracks, kept on this device. Each track keeps its record and its YouTube id */
 const PKEY='rf-pl';
 const pls=()=>{try{return JSON.parse(localStorage.getItem(PKEY)||'[]')}catch(e){return[]}};
 const savePls=a=>{try{localStorage.setItem(PKEY,JSON.stringify(a))}catch(e){}};
+const plKey=e=>(e.rid||e.title)+'|'+e.v;
+/* a track is in a playlist once; this also tidies any repeats saved before */
+{const a=pls();let ch=false;a.forEach(p=>{const n=p.items.filter((e,i)=>p.items.findIndex(x=>plKey(x)===plKey(e))===i);if(n.length!==p.items.length){p.items=n;ch=true}});if(ch)savePls(a)}
 const plGet=id=>pls().find(p=>p.id===id);
 function plEdit(id,f){const a=pls(),p=a.find(x=>x.id===id);if(p){f(p);savePls(a)}return p}
 function plNew(name){const p={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:name||'New playlist',t:Date.now(),items:[]};savePls([...pls(),p]);return p}
@@ -554,10 +572,10 @@ function picker(rec,trs,sel){const c=$('card');
   draw();
   const h4=el('h3','','Into');box.appendChild(h4);
   const add=p=>{const pick=trs?trs.filter((e,k)=>on.has(k)):[];if(!pick.length){flash('Choose a track first.');return}
-    plEdit(p.id,q=>{pick.forEach(e=>q.items.push(Object.assign({},rec,e)));q.t=Date.now()});close();
-    flash((pick.length===1?'Added to ':'Added '+pick.length+' tracks to ')+p.name)};
+    let n=0;plEdit(p.id,q=>{pick.forEach(e=>{const it=Object.assign({},rec,e);if(!q.items.some(x=>plKey(x)===plKey(it))){q.items.push(it);n++}});q.t=Date.now()});close();
+    flash(!n?(pick.length===1?'Already in ':'Already all in ')+p.name:(n===1?'Added to ':'Added '+n+' tracks to ')+p.name+(n<pick.length?' ('+(pick.length-n)+' already there)':''))};
   const a=pls().sort((x,y)=>y.t-x.t),lst=el('ul','pick');box.appendChild(lst);
-  a.forEach(p=>{const li=el('li');li.setAttribute('role','button');li.tabIndex=0;li.append(el('span','',p.name),el('small','',plCount(p.items.length)));
+  a.forEach(p=>{const li=el('li');li.setAttribute('role','button');li.tabIndex=0;const has=p.items.some(e=>rec.rid?e.rid===rec.rid:e.title===rec.title&&e.artist===rec.artist);li.append(el('span','',p.name),el('small','',(has?'has this record \u00b7 ':'')+plCount(p.items.length)));
     li.onclick=()=>add(p);li.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();add(p)}};lst.appendChild(li)});
   box.appendChild(nameRow(a.length?'New':'Create',v=>add(plNew(v))));
   ov.classList.add('on');
@@ -574,18 +592,18 @@ function pickFor(it){const rec={rid:it.id||it.wid||0,title:it.title,artist:it.ar
 function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='card';c.innerHTML='';
   const im=document.createElement('img');im.src=src(it);im.alt='';c.appendChild(im);
   const inf=document.createElement('div');inf.className='info';
-  const h=document.createElement('h2');h.textContent=it.title;const ar=document.createElement('div');ar.className='ar';ar.textContent=it.artist;
+  const h=document.createElement('h2');h.textContent=it.title;const hb=badges(it);h.appendChild(hb);const ar=document.createElement('div');ar.className='ar';ar.textContent=it.artist;
   const dl=document.createElement('dl');
   [['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],['Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
   inf.append(h,ar,dl);
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
-  cbSet(inCrate(it));cb.onclick=()=>cbSet(toggleCrate(it));inf.appendChild(cb);
+  cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};inf.appendChild(cb);
   const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);inf.appendChild(pb);
   const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
   c.appendChild(inf);ov.classList.add('on')}
-function close(){ov.classList.remove('on');stage.focus()}
+function close(){ov.classList.remove('on');shown=-1;stage.focus()}
 /* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
