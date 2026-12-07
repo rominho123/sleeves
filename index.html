@@ -109,10 +109,11 @@ body.welcome .cv{cursor:grab}
 .hrec .act{grid-column:2/4;display:flex;gap:16px;font-size:13px;margin-top:4px}
 .hrec .act a{color:#fff;text-decoration:none;cursor:pointer}
 .hrec .act a+a{color:var(--dim)}
-.card .x.cr{margin-top:auto;background:#fff;color:#000;border-color:#fff}
+.card .acts{margin-top:auto;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#0c0c0d}
+.card .acts .x{margin:0;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .acts .x:last-child{grid-column:1/-1}
+.card .x.cr{background:#fff;color:#000;border-color:#fff}
 .card .x.cr.on{background:transparent;color:#fff;border-color:var(--line)}
-.card .x.cr+.x{margin-top:8px}
-.card .x.pl+.x{margin-top:8px}
 .hcard header .x{width:40px;height:40px;border:0;background:transparent;color:var(--dim);font-size:22px;cursor:pointer}
 .hcard .hl{overflow:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
 .hcard h3{position:sticky;top:0;background:#0c0c0dee;margin:0;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
@@ -140,7 +141,6 @@ body.welcome .cv{cursor:grab}
 .npr .np{padding-left:0;padding-right:0}
 .padd{flex:none;width:28px;height:28px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;border-radius:50%;margin-bottom:-6px}
 .padd:hover{color:#fff}.padd[hidden]{display:none}
-.card .x.pl{margin-top:8px}
 /* playlists */
 .hcard .back{display:block;border:0;background:transparent;color:var(--dim);font-size:13px;padding:10px 18px 0;cursor:pointer}
 .hcard .plh{padding:6px 18px 10px;display:flex;align-items:center;gap:10px}
@@ -162,7 +162,14 @@ body.welcome .cv{cursor:grab}
 .pick li small{color:#636366;font-size:12px}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes flip{from{transform:rotateY(-90deg);opacity:0}to{transform:none;opacity:1}}
-@media(max-width:600px){.card{grid-template-columns:1fr}}
+/* phone: a smaller sleeve on top so details and all three actions fit on one screen; the actions stay pinned at the bottom if the notes run long */
+@media(max-width:600px){.card{grid-template-columns:1fr;border-radius:14px}
+  .card img{justify-self:center;width:min(58vw,34svh,260px);margin-top:20px;box-shadow:0 10px 30px #000}
+  .card .info{padding:14px 18px 0;gap:4px;text-align:center}
+  .card h2{font-size:18px}
+  .card dl{margin:8px 0 2px;align-self:center;text-align:left;font-size:12.5px}
+  .card a{padding:6px 0}
+  .card .acts{position:sticky;bottom:0;padding:10px 0 max(14px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.card,body.welcome .wel{animation:none}}
 </style>
 </head>
@@ -650,9 +657,10 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='c
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
-  cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};inf.appendChild(cb);
-  const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);inf.appendChild(pb);
-  const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
+  cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};
+  const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);
+  const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;
+  const acts=document.createElement('div');acts.className='acts';acts.append(cb,pb,x);inf.appendChild(acts);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){ov.classList.remove('on');shown=-1;stage.focus()}
 /* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
