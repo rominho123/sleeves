@@ -187,13 +187,15 @@ async function redis(env, cmds) {
 const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
 
 // The Discogs username behind this access token: asked of Discogs once, then remembered.
+// auth is "token:secret" from Connect with Discogs, or "pat:<personal token>" from the older token sign-in.
 async function whoIs(env, auth) {
   const [tok, sec] = auth.split(':');
   if (!tok || !sec) return '';
   const k = 'sl:tok:' + await sha(auth);
   const [known] = await redis(env, [['GET', k]]);
   if (known) return known;
-  const r = await fetch(API + '/oauth/identity', { headers: { Authorization: oauthHeader(env, { oauth_token: tok }, sec), 'User-Agent': UA } });
+  const Authorization = tok === 'pat' ? 'Discogs token=' + sec : oauthHeader(env, { oauth_token: tok }, sec);
+  const r = await fetch(API + '/oauth/identity', { headers: { Authorization, 'User-Agent': UA } });
   if (!r.ok) return '';
   const u = String((await r.json()).username || '').toLowerCase();
   if (u) await redis(env, [['SET', k, u, 'EX', 2592000]]);

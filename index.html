@@ -53,6 +53,7 @@ button,input,select{font:inherit;color:inherit}
 .pan .acct{display:flex;gap:14px;align-items:center}
 .pan .acct span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pan .acct a{color:#fff;cursor:pointer;text-decoration:none}
+.pan .sync{font-size:12px;color:#8e8e93;margin-top:6px}
 .pan [hidden]{display:none!important}
 .pan .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
 .pan button{height:38px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
@@ -184,6 +185,7 @@ body.welcome.wl .stage{opacity:0}
   <div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select><select id="sort" aria-label="Sort"><option value="artist">Sort: Artist</option><option value="title">Sort: Title</option><option value="year">Sort: Year</option><option value="added">Sort: Newest</option></select></div>
   <div class="hrow"><button type="button" class="hbtn" id="hist"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>History</button><button type="button" class="hbtn" id="crate"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Crate</button><button type="button" class="hbtn" id="pls"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Playlists</button></div>
   <div class="acct" id="acct" hidden><span id="who"></span><a id="refresh" role="button">Refresh</a><a id="signout" role="button">Sign out</a></div>
+  <div class="sync" id="syncst" hidden aria-live="polite"></div>
   <form id="lf" style="display:contents">
   <div id="login" style="display:contents">
     <button type="button" id="connect">Connect with Discogs</button>
@@ -444,17 +446,23 @@ function mergeDoc(a,b){a=a||{};b=b||{};
 const localDoc=()=>{const d=jget(DKEY,{});return{hclr:d.h||0,cdel:d.c||{},pdel:d.p||{},crate:jget('rf-crate',[]),pl:jget('rf-pl',[])}};
 let syncing=false,again=false,syncT=0,noStore=false;
 function touch(){clearTimeout(syncT);syncT=setTimeout(sync,1500)}
+/* what the menu says about syncing, under the account name */
+function syncNote(t){const e=$('syncst');if(e){e.textContent=t;e.hidden=!t}}
+const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 async function sync(){
-  if(!dc||!HELPER||noStore||location.protocol==='file:')return;
-  let u='';try{u=(localStorage.getItem('rf-user')||'').toLowerCase()}catch(e){}if(!u)return;
+  if(!HELPER||noStore||location.protocol==='file:')return;
+  /* signed in with Connect with Discogs, or with an older personal token: either one identifies the account */
+  const tok=$('token').value.trim(),auth=dc||(tok?'pat:'+tok:'');
+  let u='';try{u=(localStorage.getItem('rf-user')||'').toLowerCase()}catch(e){}if(!u||!auth)return;
   if(syncing){again=true;return}syncing=true;
   try{const st=jget(SKEY,{}),first=st.u!==u;
     /* the first time this account syncs on this device, everything saved here goes up and joins what's there */
     const pend=first?jget('rf-hist',[]):jget(QKEY,[]);
-    const r=await fetch(HELPER+'/sync',{method:'POST',headers:{'X-Sleeves-Auth':dc,'Content-Type':'text/plain'},
+    const r=await fetch(HELPER+'/sync',{method:'POST',headers:{'X-Sleeves-Auth':auth,'Content-Type':'text/plain'},
       body:JSON.stringify({hgen:first?'':st.hgen,hn:first?0:st.hn,hadd:pend,doc:localDoc()})});
-    if(r.status===503){noStore=true;return}
-    if(!r.ok)return;
+    if(r.status===503){noStore=true;syncNote('Account sync is off on the helper.');return}
+    if(r.status===401){syncNote('Not synced: sign out and Connect with Discogs again.');return}
+    if(!r.ok){syncNote('Not synced ('+r.status+'). Tap Refresh to try again.');return}
     const j=await r.json();
     /* things may have changed here while the answer was on its way, so merge into what's here now */
     const before=JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')]);
@@ -464,8 +472,11 @@ async function sync(){
     const hs=new Map();[...jget('rf-hist',[]),...(j.h||[])].forEach(e=>{if(e&&e.t>m.hclr)hs.set(playKey(e),e)});
     jset('rf-hist',[...hs.values()].sort((a,b)=>a.t-b.t).slice(-HMAX));
     jset(SKEY,{u,hgen:j.hgen,hn:j.hn});
+    syncNote('History, Crate and Playlists synced at '+hm(Date.now())+' ('+m.pl.length+(m.pl.length===1?' playlist':' playlists')+').');
     if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')])!==before)synced()}
-  catch(e){}finally{syncing=false;if(again){again=false;touch()}}}
+  catch(e){syncNote('Not synced: couldn\u2019t reach the helper. Tap Refresh to try again.')}finally{syncing=false;if(again){again=false;touch()}}}
+/* coming back to the app, or the page being restored from memory, checks for news from other devices */
+addEventListener('pageshow',e=>{if(e.persisted)sync()});addEventListener('focus',()=>sync());
 /* new things arrived from another device: refresh what's on screen (but not while something is being typed) */
 function synced(){caption();
   if(ov.classList.contains('on')&&$('card').className==='hcard'&&!$('card').querySelector('input')&&$('card').querySelector('.seg button[aria-selected="true"]')?.textContent!=='Add to Playlist')showHist()}
@@ -781,8 +792,8 @@ function showAcct(){let t=null,u='';try{t=localStorage.getItem('rf-token');u=loc
   const on=!!((t||dc)&&u);$('acct').hidden=!on;$('login').hidden=on;$('who').textContent=u}
 $('connect').onclick=()=>{try{localStorage.setItem('rf-keep',$('keep').checked?'1':'0')}catch(e){}location.href=HELPER+'/login'};
 $('wconnect').onclick=()=>{$('keep').checked=$('wkeep').checked;$('connect').onclick()};
-$('refresh').onclick=()=>{const u=$('user').value.trim();if(u)loadUser(u)};
-$('signout').onclick=()=>{dc='';try{localStorage.removeItem('rf-token');localStorage.removeItem('rf-dc');sessionStorage.removeItem('rf-dc')}catch(e){}$('token').value='';$('keep').checked=true;showAcct();status('Signed out. Your saved records stay on this device.')};
+$('refresh').onclick=()=>{const u=$('user').value.trim();if(u)loadUser(u);sync()};
+$('signout').onclick=()=>{dc='';try{localStorage.removeItem('rf-token');localStorage.removeItem('rf-dc');sessionStorage.removeItem('rf-dc')}catch(e){}$('token').value='';$('keep').checked=true;showAcct();syncNote('');status('Signed out. Your saved records stay on this device.')};
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
 /* start */
