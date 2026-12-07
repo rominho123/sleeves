@@ -14,8 +14,8 @@
 //   /covers    public: covers for the welcome screen (a fixed list of records from the collection)
 //   /sync      saves History, Crate and Playlists to the signed-in Discogs account, so every device sees the same
 //
-// /sync needs a Redis store: Vercel project > Storage > Upstash for Redis, connected to this project.
-// It adds KV_REST_API_URL and KV_REST_API_TOKEN (UPSTASH_REDIS_REST_URL / _TOKEN work too).
+// /sync needs a Redis store connected to this Vercel project (Storage tab): Upstash for Redis
+// (KV_REST_API_URL + KV_REST_API_TOKEN) or Redis Cloud / any Redis (REDIS_URL).
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -172,14 +172,42 @@ async function covers(req, env) {
 // Keys: sl:<user>:d (crate, playlists, deletions, history-cleared time), sl:<user>:h (list of plays),
 // sl:tok:<sha256 of the access token> (which Discogs user a token belongs to, cached 30 days).
 const HMAX = 5000;
+// Two kinds of store work: an Upstash REST store (KV_REST_API_URL + KV_REST_API_TOKEN, or UPSTASH_REDIS_REST_URL + _TOKEN),
+// or any plain Redis server such as Redis Cloud from the Vercel Marketplace (REDIS_URL, or KV_URL).
 const redisCfg = env => {
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
-  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+  if (url && token) return { url: url.replace(/\/$/, ''), token };
+  // a store connected with a custom prefix names it e.g. MYSTORE_REDIS_URL, so any redis:// address will do
+  const tcp = env.REDIS_URL || env.KV_URL || Object.entries(env).find(([k, v]) => /URL$/.test(k) && /^rediss?:\/\//.test(String(v)))?.[1];
+  return tcp ? { tcp } : null;
 };
+// A plain Redis connection, kept open between requests while the function stays warm.
+let tcpClient = null;
+async function tcpRedis(url) {
+  if (!tcpClient) {
+    const { createClient } = await import('redis');
+    const c = createClient({ url, socket: { connectTimeout: 5000, reconnectStrategy: false } });
+    c.on('error', () => {});
+    // give up after 6 s rather than hang the request
+    const late = new Promise((_, no) => setTimeout(() => no(new Error('no answer in 6 s')), 6000).unref?.());
+    tcpClient = Promise.race([c.connect(), late]).then(() => c).catch(e => { tcpClient = null; c.destroy?.(); throw e; });
+  }
+  return tcpClient;
+}
 async function redis(env, cmds) {
   const c = redisCfg(env);
+  if (c.tcp) {
+    let cl;
+    try { cl = await tcpRedis(c.tcp); } catch (e) { throw new Error('Redis connection failed: ' + (e.message || e)); }
+    const out = [];
+    for (const cmd of cmds) {
+      try { out.push(await cl.sendCommand(cmd.map(String))); }
+      catch (e) { if (!cl.isOpen) tcpClient = null; throw new Error('Redis: ' + (e.message || e)); }
+    }
+    return out;
+  }
   const r = await fetch(c.url + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + c.token }, body: JSON.stringify(cmds) });
-  if (!r.ok) throw new Error('redis ' + r.status);
+  if (!r.ok) throw new Error('Redis answered ' + r.status + ': ' + (await r.text()).slice(0, 120));
   const out = await r.json();
   for (const x of out) if (x.error) throw new Error('redis ' + x.error);
   return out.map(x => x.result);
@@ -196,7 +224,7 @@ async function whoIs(env, auth) {
   if (known) return known;
   const Authorization = tok === 'pat' ? 'Discogs token=' + sec : oauthHeader(env, { oauth_token: tok }, sec);
   const r = await fetch(API + '/oauth/identity', { headers: { Authorization, 'User-Agent': UA } });
-  if (!r.ok) return '';
+  if (!r.ok) throw new Error('Discogs identity answered ' + r.status);
   const u = String((await r.json()).username || '').toLowerCase();
   if (u) await redis(env, [['SET', k, u, 'EX', 2592000]]);
   return u;
@@ -290,9 +318,17 @@ export default {
       if (p === '/callback') return await callback(req, env);
       if (p === '/sync') return await sync(req, env);
       if (p.startsWith('/api/')) return await proxy(req, env);
-      return new Response('Sleeves sign-in helper is running. Account sync: ' + (redisCfg(env) ? 'on' : 'off (no Redis store connected)') + '.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      // the home page also checks that the Redis store answers
+      let store = 'off (no Redis store connected)';
+      if (redisCfg(env)) {
+        try { const [pong] = await redis(env, [['PING']]); store = 'on (store answers ' + pong + ')'; }
+        catch (e) { store = 'connected, but the store fails: ' + String(e.message || e).slice(0, 200); }
+      }
+      return new Response('Sleeves sign-in helper is running. Account sync: ' + store + '.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     } catch (e) {
-      if (p.startsWith('/api/') || p === '/sync') return new Response('Helper error', { status: 502, headers: cors(env) });
+      // /sync says what went wrong (never a secret: Redis and Discogs error messages only), so the app can show it
+      if (p === '/sync') return new Response('Helper error: ' + String(e && e.message || e).slice(0, 200), { status: 502, headers: cors(env) });
+      if (p.startsWith('/api/')) return new Response('Helper error', { status: 502, headers: cors(env) });
       return backToApp(env, { dc_error: 'Something went wrong signing in.' });
     }
   },

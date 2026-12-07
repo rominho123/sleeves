@@ -1,0 +1,8 @@
+{
+  "name": "sleeves-helper",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "redis": "^6.4.0"
+  }
+}
