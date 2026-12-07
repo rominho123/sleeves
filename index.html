@@ -85,6 +85,8 @@ button,input,select{font:inherit;color:inherit}
 body.welcome .wel{display:flex;animation:rise 1.2s .2s cubic-bezier(.2,.8,.2,1) both}
 body.welcome .cap,body.welcome .player,body.welcome .np,body.welcome .seek,body.welcome .menu,body.welcome .pan{display:none!important}
 body.welcome .cv{cursor:grab}
+body.welcome .stage{transition:opacity .6s}
+body.welcome.wl .stage{opacity:0}
 .wel h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.02em}
 .wel p{margin:0 0 22px;color:var(--dim);font-size:15px;max-width:300px}
 .wel button{width:min(300px,100%);height:50px;border-radius:25px;border:0;background:#fff;color:#000;font-weight:600;font-size:16px;cursor:pointer;transition:transform .15s}
@@ -109,10 +111,11 @@ body.welcome .cv{cursor:grab}
 .hrec .act{grid-column:2/4;display:flex;gap:16px;font-size:13px;margin-top:4px}
 .hrec .act a{color:#fff;text-decoration:none;cursor:pointer}
 .hrec .act a+a{color:var(--dim)}
-.card .x.cr{margin-top:auto;background:#fff;color:#000;border-color:#fff}
+.card .acts{margin-top:auto;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:#0c0c0d}
+.card .acts .x{margin:0;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .acts .x:last-child{grid-column:1/-1}
+.card .x.cr{background:#fff;color:#000;border-color:#fff}
 .card .x.cr.on{background:transparent;color:#fff;border-color:var(--line)}
-.card .x.cr+.x{margin-top:8px}
-.card .x.pl+.x{margin-top:8px}
 .hcard header .x{width:40px;height:40px;border:0;background:transparent;color:var(--dim);font-size:22px;cursor:pointer}
 .hcard .hl{overflow:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
 .hcard h3{position:sticky;top:0;background:#0c0c0dee;margin:0;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
@@ -140,7 +143,6 @@ body.welcome .cv{cursor:grab}
 .npr .np{padding-left:0;padding-right:0}
 .padd{flex:none;width:28px;height:28px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;border-radius:50%;margin-bottom:-6px}
 .padd:hover{color:#fff}.padd[hidden]{display:none}
-.card .x.pl{margin-top:8px}
 /* playlists, laid out like Spotify: a grid of covers; inside, a big cover, play buttons, style chips and a plain track list */
 .hcard{position:relative}
 .hcard.pls{height:100%}
@@ -216,7 +218,14 @@ body.welcome .cv{cursor:grab}
 .pick li small{color:#636366;font-size:12px}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes flip{from{transform:rotateY(-90deg);opacity:0}to{transform:none;opacity:1}}
-@media(max-width:600px){.card{grid-template-columns:1fr}}
+/* phone: a smaller sleeve on top so details and all three actions fit on one screen; the actions stay pinned at the bottom if the notes run long */
+@media(max-width:600px){.card{grid-template-columns:1fr;border-radius:14px}
+  .card img{justify-self:center;width:min(58vw,34svh,260px);margin-top:20px;box-shadow:0 10px 30px #000}
+  .card .info{padding:14px 18px 0;gap:4px;text-align:center}
+  .card h2{font-size:18px}
+  .card dl{margin:8px 0 2px;align-self:center;text-align:left;font-size:12.5px}
+  .card a{padding:6px 0}
+  .card .acts{position:sticky;bottom:0;padding:10px 0 max(14px,env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.card,body.welcome .wel{animation:none}}
 </style>
 </head>
@@ -269,17 +278,30 @@ function blank(title,artist){
 }
 /* welcome sleeves: records from the owner's collection. Their covers come from the helper's /covers;
    until then (or offline) they show as plain dark sleeves with the title typeset */
-const WELCOME=[[38782197,"Baby Dunit","Housey Doingz"],[28247968,"Space Metaphysics","Artesano Titer / B22"],[38552295,"Call & Pulsate","Noboot"]];
-const samples=WELCOME.map(([id,t,a],i)=>({id:0,wid:id,title:t,artist:a,year:0,format:'',label:'',genres:'',added:-i,img:''}));
-/* the helper's /covers sends the welcome records with their covers; they replace the plain sleeves */
+/* welcome sleeves: a fixed pick from the owner's collection, with Discogs' cover links built in,
+   so a first visit needs no lookup before the images start loading */
+const WELCOME=[{"id":28247968,"img":"https://i.discogs.com/0GP2d1Y3wd05msd2us34W25MwOk6lOZGaqKKYzMp2xs/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI4MjQ3/OTY4LTE2OTY4Njcz/MjYtMzgwMS5qcGVn.jpeg","title":"Space Metaphysics","artist":"Artesano Titer, B22"},
+ {"id":38552295,"img":"https://i.discogs.com/nwB0tkk_aYW32bZypw9x-UOU2hs5GDTdfZXbZZRCduA/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM4NTUy/Mjk1LTE3OTA1NDQz/MzQtNjE5MS5qcGVn.jpeg","title":"Call & Pulsate","artist":"Noboot"},
+ {"id":25085416,"img":"https://i.discogs.com/emSb55ZQ7MQpNsQuOMp9vLksdIRR4lYnYCxuu9QwN-Y/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI1MDg1/NDE2LTE2NjgwNzQ0/MTYtNzEwNC5qcGVn.jpeg","title":"Waited Too Long EP","artist":"Kizoku"},
+ {"id":37624605,"img":"https://i.discogs.com/H5bnWr9mp3oYdl_4dZsmouT-dWmKtOvWPVdA_WXRH-Q/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM3NjI0/NjA1LTE3ODE0MzIz/NjUtNTA4Mi5qcGVn.jpeg","title":"Moon Trippin Ep","artist":"Marcos Coya"},
+ {"id":38782197,"img":"https://i.discogs.com/RKuGpg3qJdr5x16SecyZQsqvtc-QYYywWDdWfLoD1Iw/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTM4Nzgy/MTk3LTE3OTI2Nzc0/MTUtOTA0OS5qcGVn.jpeg","title":"Baby Dunit","artist":"Housey Doingz"},
+ {"id":31419086,"img":"https://i.discogs.com/FdVmd3gmWX6cEufrWBLzQ78-1FlTjxAGZF-CR3VHiuY/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTMxNDE5/MDg2LTE3MjI5ODA2/MzctNzMwOS5qcGVn.jpeg","title":"REZ29twentynine","artist":"Border Patrol"},
+ {"id":1357346,"img":"https://i.discogs.com/g-SwJsWGUbXlHCqfsH9fyFMkmKCFkTCisZrSdUmRXFY/rs:fit/g:sm/q:90/h:450/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTEzNTcz/NDYtMTUyMTIzMTAw/My00MDM1LmpwZWc.jpeg","title":"Spaced Out","artist":"Leroc Sportif"},
+ {"id":13597181,"img":"https://i.discogs.com/7GjKvwYyDmTPubde_PxlDsuW_zsExYboK8xuAleBTqE/rs:fit/g:sm/q:90/h:586/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTEzNTk3/MTgxLTE1NTczMTgx/MzItNjk0MC5qcGVn.jpeg","title":"Kyoto Love EP","artist":"Views"},
+ {"id":32527449,"img":"https://i.discogs.com/BUaQHRiwHT4SrZBMn1DycHSFwmuGqoioQ8M9EIvSTBY/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTMyNTI3/NDQ5LTE3NDA3NDY3/MTktNDMzNS5qcGVn.jpeg","title":"Split Series","artist":"Bossibility, Look Perry"},
+ {"id":15173480,"img":"https://i.discogs.com/CbN1-ZM7BQr8l6ZK3UUGWt-YcjBxpFDU7v88DVpwfds/rs:fit/g:sm/q:90/h:600/w:598/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTE1MTcz/NDgwLTE1ODc2NTE4/NjItNTQzMy5qcGVn.jpeg","title":"The Void Project V.P.002","artist":"Alec Falconer, Bodin"},
+ {"id":248614,"img":"https://i.discogs.com/CCcNr_G5kaHnr0XWrLt9hpQbv06KOPBaZnGEmssccNA/rs:fit/g:sm/q:90/h:592/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI0ODYx/NC0xNTE1NDIyOTcx/LTk0NDAuanBlZw.jpeg","title":"Re:volt EP","artist":"The Electric Press"},
+ {"id":33135363,"img":"https://i.discogs.com/eic5KI1o90uPx5Y7rQXMViYmEcArC7qe1MrjIGtq1FI/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTMzMTM1/MzYzLTE3Njg1NzQw/MDEtNDE2OS5qcGVn.jpeg","title":"Bramosia Delle Cose Vietate","artist":"Waveratio 618"},
+ {"id":26650580,"img":"https://i.discogs.com/xMyfpRMoHz9BYRDFw2-bJzVim_rA2Mrh5GNbRNsUeYo/rs:fit/g:sm/q:90/h:600/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTI2NjUw/NTgwLTE2ODE5MzI0/MzYtNzY3OC5qcGVn.jpeg","title":"Alpha Wave TV","artist":"Phil Moon"},
+ {"id":318783,"img":"https://i.discogs.com/C1s_E-LQSTv6D8RkJ2TlmqlArkuh1eWcW0VQp4R26Hc/rs:fit/g:sm/q:90/h:600/w:595/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTMxODc4/My0xNjQ3MDExODY2/LTM3NTUuanBlZw.jpeg","title":"Navigation / Harijan","artist":"Celestial"},
+ {"id":17648062,"img":"https://i.discogs.com/dDJiqybVOqCWmDf84SC2zuMLnmXVhtR_wRh1cgramNg/rs:fit/g:sm/q:90/h:598/w:600/czM6Ly9kaXNjb2dz/LWRhdGFiYXNlLWlt/YWdlcy9SLTE3NjQ4/MDYyLTE2NTMwOTc2/NDItODI2Mi5qcGVn.jpeg","title":"Amael / Stone Age","artist":"Lucien–N–Luciano, Pier Bucci"}];
+const samples=WELCOME.map((c,i)=>({id:0,wid:c.id,title:c.title,artist:c.artist,year:0,format:'',label:'',genres:'',added:-i,img:c.img}));
 /* the welcome screen opens on this record */
 const FIRST=38782197,firstAt=()=>{const i=list.findIndex(it=>it.wid===FIRST);return i<0?Math.floor(list.length/2):i};
-function welcomeCovers(){if(!HELPER)return;
-  fetch(HELPER+'/covers').then(r=>r.ok?r.json():[]).then(cs=>{
-    cs=(cs||[]).filter(c=>c&&c.img);if(!cs.length)return;
-    samples.splice(0,samples.length,...cs.map((c,i)=>({id:0,wid:c.id,title:c.title||'',artist:c.artist||'',year:0,format:'',label:'',genres:'',added:-i,img:c.img})));
-    if(all===samples&&welcome()){rebuild();pos=target=firstAt();idle=performance.now()}
-  }).catch(()=>{})}
+/* on launch the cover flow stays dark until the covers have loaded (4 s at most), then fades in */
+const reveal=()=>document.body.classList.remove('wl');
+function welcomeCovers(){document.body.classList.add('wl');
+  Promise.race([Promise.all(samples.map(c=>new Promise(res=>{const im=new Image();im.onload=im.onerror=res;im.src=c.img}))),new Promise(r=>setTimeout(r,4000))]).then(()=>requestAnimationFrame(reveal))}
 const src=it=>it.img||it.fb||(it.fb=blank(it.title,it.artist));
 
 /* cover pool */
@@ -363,14 +385,30 @@ document.addEventListener('pointerdown',e=>{const pan=$('pan');if(pan.classList.
 let pend=null,errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,playing=false;
 /* queue: set while a playlist plays (its tracks, in order); cur: the track sounding now, for the + button */
 let queue=null,qi=0,qname='',cur=null;
+/* background play: want = the listener wants sound; when iPhone pauses the player as the app goes to the
+   background (or the screen locks) we try to carry on, and resume on return if that was refused */
+let want=false,hidAt=0,sysPause=false;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
-function setPlaying(on){playing=on;$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
+function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
-  player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
+  player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
-    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay()}else if(e.data===2)setPlaying(false)}}})}
+    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;sysPause=false;setPlaying(true);logPlay();meta()}
+      else if(e.data===2){if(want&&document.hidden&&Date.now()-hidAt<2000){sysPause=true;setTimeout(()=>player.playVideo(),300)}else{sysPause=false;setPlaying(false)}}}}})}
+/* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
+function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
+  try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
+if(navigator.mediaSession){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>{if(player&&ready){player.playVideo();setPlaying(true)}});
+  h('pause',()=>{if(player&&ready){player.pauseVideo();setPlaying(false)}});
+  h('nexttrack',()=>next());h('previoustrack',()=>prev());
+  h('seekto',d=>{if(player&&ready&&d.seekTime!=null)player.seekTo(d.seekTime,true)})}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hidAt=Date.now();return}
+  /* back in the app: if iPhone stopped the music on the way out, pick it up again */
+  if(sysPause&&want&&player&&ready){const st=player.getPlayerState();if(st!==1&&st!==3)player.playVideo()}sysPause=false});
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const r=await dget('/releases/'+it.id);
@@ -792,9 +830,10 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='c
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
-  cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};inf.appendChild(cb);
-  const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);inf.appendChild(pb);
-  const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;inf.appendChild(x);
+  cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};
+  const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);
+  const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;
+  const acts=document.createElement('div');acts.className='acts';acts.append(cb,pb,x);inf.appendChild(acts);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){ov.classList.remove('on');shown=-1;stage.focus()}
 /* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
