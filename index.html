@@ -518,7 +518,7 @@ async function sync(){
       body:JSON.stringify({hgen:first?'':st.hgen,hn:first?0:st.hn,hadd:pend,doc:localDoc()})});
     if(r.status===503){noStore=true;syncNote('Account sync is off on the helper.');return}
     if(r.status===401){syncNote('Not synced: sign out and Connect with Discogs again.');return}
-    if(!r.ok){syncNote('Not synced ('+r.status+'). Tap Refresh to try again.');return}
+    if(!r.ok){let t='';try{t=(await r.text()).slice(0,160)}catch(e){}syncNote('Not synced ('+r.status+(t?': '+t:'')+'). Tap Refresh to try again.');return}
     const j=await r.json();
     /* things may have changed here while the answer was on its way, so merge into what's here now */
     const before=JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')]);
@@ -530,7 +530,7 @@ async function sync(){
     jset(SKEY,{u,hgen:j.hgen,hn:j.hn});
     syncNote('History, Crate and Playlists synced at '+hm(Date.now())+' ('+m.pl.length+(m.pl.length===1?' playlist':' playlists')+').');
     if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')])!==before)synced()}
-  catch(e){syncNote('Not synced: couldn\u2019t reach the helper. Tap Refresh to try again.')}finally{syncing=false;if(again){again=false;touch()}}}
+  catch(e){syncNote('Not synced: couldn\u2019t reach the helper ('+(e&&e.message||e)+'). Tap Refresh to try again.')}finally{syncing=false;if(again){again=false;touch()}}}
 /* coming back to the app, or the page being restored from memory, checks for news from other devices */
 addEventListener('pageshow',e=>{if(e.persisted)sync()});addEventListener('focus',()=>sync());
 /* new things arrived from another device: refresh what's on screen (but not while something is being typed) */

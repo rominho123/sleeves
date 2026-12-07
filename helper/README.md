@@ -20,6 +20,7 @@ So that every device (Safari, the home-screen app, a computer) shows the same Hi
 
 1. In the Vercel project, open **Storage**, choose **Create Database** (or Browse Marketplace) > **Upstash for Redis**, pick the free plan and create it.
 2. Connect it to this project (all environments). Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` by itself.
-3. Redeploy the helper. Its home page then says "Account sync: on".
+   A Redis Cloud store (or any Redis) works too: it adds `REDIS_URL`, which the helper also reads.
+3. Redeploy the helper. Its home page then says "Account sync: on (store answers PONG)", or what's wrong with the store.
 
 Without a store, Sleeves keeps working and saves everything on each device only.
