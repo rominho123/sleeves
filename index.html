@@ -202,7 +202,7 @@ body.welcome.wl .stage{opacity:0}
 .hrec.plr img{grid-row:span 2}
 .hrec.plr b{align-self:end}
 .hrec.plr .a{align-self:start}
-.trk img{width:48px;height:48px;object-fit:cover;background:#1c1c1e;display:block}
+.trk img{width:48px;height:48px;object-fit:cover;background:#1c1c1e;display:block;cursor:zoom-in}
 .trk .tx{display:flex;flex-direction:column}
 .trk b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk span{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -649,7 +649,7 @@ const discogsUrl=r=>(/^https:\/\/www\.discogs\.com\//.test(r.url||'')?r.url:'htt
 const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
 function thumb(p){const im=el('img');im.alt='';im.loading='lazy';im.src=p.img||blank(p.title,p.artist);im.onerror=()=>{im.src=blank(p.title,p.artist)};return im}
 let tab='hist';
-function showHist(which){if(which)tab=which;
+function showHist(which){if(which)tab=which;cardBack=null;
   const c=$('card');
   menuClose();
   c.className='hcard';c.innerHTML='';
@@ -876,8 +876,21 @@ function showPl(box,c){
     if(nowK&&plKey(e)===nowK)r.classList.add('now');
     const tx=el('div','tx');tx.append(el('b','',e.tr||'Track '+e.n),el('span','',e.artist+' · '+e.title));
     const m=el('button','more','⋯');m.setAttribute('aria-label','More for '+(e.tr||'this track'));m.onclick=ev=>{ev.stopPropagation();trackMenu(p,e,k)};
-    r.append(thumb(e),tx,m);r.dataset.k=plKey(e);r.onclick=()=>playList(sub,j,true);r.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();playList(sub,j,true)}};box.appendChild(r)});
+    /* a tap plays the track; a tap on its sleeve, or on the track already playing, shows the record's card */
+    const th=thumb(e);th.classList.add('info');th.onclick=ev=>{ev.stopPropagation();plInfo(e)};
+    const tap=()=>{if(queue&&cur&&plKey(cur)===plKey(e))plInfo(e);else playList(sub,j,true)};
+    r.append(th,tx,m);r.dataset.k=plKey(e);r.onclick=tap;r.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();tap()}};box.appendChild(r)});
   fillStyles()}
+/* a playlist track's record card: the record from the collection or wantlist when it's there,
+   else what the playlist knows, filled in from Discogs in the background. Close goes back to the playlist */
+function plInfo(e){const m=it=>e.rid?(it.id===e.rid||it.wid===e.rid):it.title===e.title&&it.artist===e.artist;
+  const back=()=>redraw();
+  let it=all.find(m)||(cached(which==='coll'?'want':'coll')||[]).find(m);
+  if(it){if(!it.id&&it.wid)it=Object.assign({},it,{id:it.wid});return open(it,back)}
+  it={id:e.rid||0,title:e.title,artist:e.artist,img:e.img||'',year:0,format:'',label:'',genres:''};open(it,back);
+  if(!e.rid||!signedIn())return;
+  dget('/releases/'+e.rid).then(r=>r.ok?r.json():null).then(j=>{if(!j||cardBack!==back||$('card').className!=='card'||!ov.classList.contains('on'))return;
+    const n=norm({id:e.rid,basic_information:Object.assign({},j,{cover_image:(j.images&&j.images[0]&&j.images[0].uri)||e.img})});n.url=j.uri;open(Object.assign(it,n,{img:n.img||it.img}),back)}).catch(()=>{})}
 /* a playlist as a plain note, with each record's Discogs link (Discogs' API can't create Lists, so this is the way across) */
 function plText(p){const recs=[];p.items.forEach(e=>{if(e.rid&&!recs.some(r=>r.rid===e.rid))recs.push(e)});
   return p.name+' – exported '+dmy(Date.now())+'\n\n'+p.items.map((e,k)=>(k+1)+'. '+e.artist+' – '+(e.tr||'Track '+e.n)+' (from '+e.title+')').join('\n')+
@@ -922,7 +935,10 @@ function pickFor(it){const rec={rid:it.id||it.wid||0,title:it.title,artist:it.ar
 
 
 /* detail card */
-function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='card';c.innerHTML='';
+/* the record card. i: a sleeve in the list, or a record itself (from a playlist);
+   back: where Close (or a tap outside) returns to, instead of the carousel */
+let cardBack=null;
+function open(i,back){const it=typeof i==='object'?i:list[i];if(!it)return;cardBack=back||null;const c=$('card');c.className='card';c.innerHTML='';
   const im=document.createElement('img');im.src=src(it);im.alt='';c.appendChild(im);
   const inf=document.createElement('div');inf.className='info';
   const h=document.createElement('h2');h.textContent=it.title;const hb=badges(it);h.appendChild(hb);const ar=document.createElement('div');ar.className='ar';ar.textContent=it.artist;
@@ -937,7 +953,7 @@ function open(i){const it=list[i];if(!it)return;const c=$('card');c.className='c
   const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;
   const acts=document.createElement('div');acts.className='acts';acts.append(cb,pb,x);inf.appendChild(acts);
   c.appendChild(inf);ov.classList.add('on')}
-function close(){ov.classList.remove('on');shown=-1;stage.focus()}
+function close(){if(cardBack){const f=cardBack;cardBack=null;return f()}ov.classList.remove('on');shown=-1;stage.focus()}
 /* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
