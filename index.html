@@ -307,14 +307,30 @@ document.addEventListener('pointerdown',e=>{const pan=$('pan');if(pan.classList.
 let pend=null,errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,playing=false;
 /* queue: set while a playlist plays (its tracks, in order); cur: the track sounding now, for the + button */
 let queue=null,qi=0,qname='',cur=null;
+/* background play: want = the listener wants sound; when iPhone pauses the player as the app goes to the
+   background (or the screen locks) we try to carry on, and resume on return if that was refused */
+let want=false,hidAt=0,sysPause=false;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
-function setPlaying(on){playing=on;$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
+function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
-    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay()}else if(e.data===2)setPlaying(false)}}})}
+    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;sysPause=false;setPlaying(true);logPlay();meta()}
+      else if(e.data===2){if(want&&document.hidden&&Date.now()-hidAt<2000){sysPause=true;setTimeout(()=>player.playVideo(),300)}else{sysPause=false;setPlaying(false)}}}}})}
+/* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
+function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
+  try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
+if(navigator.mediaSession){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
+  h('play',()=>{if(player&&ready){player.playVideo();setPlaying(true)}});
+  h('pause',()=>{if(player&&ready){player.pauseVideo();setPlaying(false)}});
+  h('nexttrack',()=>next());h('previoustrack',()=>prev());
+  h('seekto',d=>{if(player&&ready&&d.seekTime!=null)player.seekTo(d.seekTime,true)})}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){hidAt=Date.now();return}
+  /* back in the app: if iPhone stopped the music on the way out, pick it up again */
+  if(sysPause&&want&&player&&ready){const st=player.getPlayerState();if(st!==1&&st!==3)player.playVideo()}sysPause=false});
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const r=await dget('/releases/'+it.id);
