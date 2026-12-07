@@ -12,6 +12,10 @@
 //   /callback  Discogs sends them back here; we hand Sleeves its access token
 //   /api/...   proxies GET requests to api.discogs.com, signed for that person
 //   /covers    public: covers for the welcome screen (a fixed list of records from the collection)
+//   /sync      saves History, Crate and Playlists to the signed-in Discogs account, so every device sees the same
+//
+// /sync needs a Redis store: Vercel project > Storage > Upstash for Redis, connected to this project.
+// It adds KV_REST_API_URL and KV_REST_API_TOKEN (UPSTASH_REDIS_REST_URL / _TOKEN work too).
 
 const API = 'https://api.discogs.com';
 const UA = 'Sleeves/1.0 +https://github.com/rominho123/sleeves';
@@ -41,8 +45,8 @@ function appUrl(env) {
 
 function cors(env, h = new Headers()) {
   h.set('Access-Control-Allow-Origin', appUrl(env).origin);
-  h.set('Access-Control-Allow-Headers', 'X-Sleeves-Auth');
-  h.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  h.set('Access-Control-Allow-Headers', 'X-Sleeves-Auth, Content-Type');
+  h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   h.set('Access-Control-Expose-Headers', 'X-Discogs-Ratelimit, X-Discogs-Ratelimit-Remaining');
   h.set('Vary', 'Origin');
   return h;
@@ -164,6 +168,88 @@ async function covers(req, env) {
   return new Response(JSON.stringify(out), { headers: h });
 }
 
+// --- account sync: History, Crate and Playlists kept per Discogs user in Redis ---
+// Keys: sl:<user>:d (crate, playlists, deletions, history-cleared time), sl:<user>:h (list of plays),
+// sl:tok:<sha256 of the access token> (which Discogs user a token belongs to, cached 30 days).
+const HMAX = 5000;
+const redisCfg = env => {
+  const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL, token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN;
+  return url && token ? { url: url.replace(/\/$/, ''), token } : null;
+};
+async function redis(env, cmds) {
+  const c = redisCfg(env);
+  const r = await fetch(c.url + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + c.token }, body: JSON.stringify(cmds) });
+  if (!r.ok) throw new Error('redis ' + r.status);
+  const out = await r.json();
+  for (const x of out) if (x.error) throw new Error('redis ' + x.error);
+  return out.map(x => x.result);
+}
+const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// The Discogs username behind this access token: asked of Discogs once, then remembered.
+async function whoIs(env, auth) {
+  const [tok, sec] = auth.split(':');
+  if (!tok || !sec) return '';
+  const k = 'sl:tok:' + await sha(auth);
+  const [known] = await redis(env, [['GET', k]]);
+  if (known) return known;
+  const r = await fetch(API + '/oauth/identity', { headers: { Authorization: oauthHeader(env, { oauth_token: tok }, sec), 'User-Agent': UA } });
+  if (!r.ok) return '';
+  const u = String((await r.json()).username || '').toLowerCase();
+  if (u) await redis(env, [['SET', k, u, 'EX', 2592000]]);
+  return u;
+}
+
+// Merging never loses anything: records and playlists from both sides are kept, the newer copy wins,
+// and something deleted stays deleted unless it was added again later. The app uses the same rules.
+const maxMap = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b || {})) if (!(o[k] >= v)) o[k] = v; return o; };
+function pick(arr, key, better) {
+  const m = new Map();
+  for (const x of arr) { if (!x || typeof x !== 'object') continue; const k = key(x); const y = m.get(k); m.set(k, y ? better(y, x) : x); }
+  return [...m.values()];
+}
+const crateKey = r => (r.id ? 'i' + r.id : 't' + r.title + '|' + r.artist);
+const plTime = p => p.u || p.t || 0;
+function mergeDoc(a, b) {
+  a = a || {}; b = b || {};
+  const hclr = Math.max(+a.hclr || 0, +b.hclr || 0), cdel = maxMap(a.cdel, b.cdel), pdel = maxMap(a.pdel, b.pdel);
+  const crate = pick([...(a.crate || []), ...(b.crate || [])], crateKey,
+    (x, y) => ((y.t || 0) > (x.t || 0) || ((y.t || 0) === (x.t || 0) && y.tracks && !x.tracks) ? y : x)).filter(r => !(cdel[crateKey(r)] >= (r.t || 0)));
+  const pl = pick([...(a.pl || []), ...(b.pl || [])], p => p.id, (x, y) => (plTime(y) > plTime(x) ? y : x)).filter(p => p.id && !(pdel[p.id] >= plTime(p)));
+  return { hclr, cdel, pdel, crate, pl };
+}
+
+// POST /sync {hgen, hn, hadd: [new plays], doc: {crate, pl, cdel, pdel, hclr}}
+// Answers {doc, hgen, hn, h}: the merged doc and the plays this device hasn't seen yet.
+// hgen changes when the history is cleared; hn counts the plays stored so far.
+async function sync(req, env) {
+  const h = cors(env);
+  h.set('Content-Type', 'application/json; charset=utf-8');
+  h.set('Cache-Control', 'no-store');
+  const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: h });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
+  if (req.method !== 'POST') return json({ error: 'Only POST' }, 405);
+  if (!redisCfg(env)) return json({ error: 'No Redis store connected to the helper' }, 503);
+  const user = await whoIs(env, req.headers.get('X-Sleeves-Auth') || '');
+  if (!user) return json({ error: 'Not signed in' }, 401);
+  let body;
+  try { body = JSON.parse(await req.text()); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  const dk = 'sl:' + user + ':d', hk = 'sl:' + user + ':h';
+  const [raw] = await redis(env, [['GET', dk]]);
+  const old = raw ? JSON.parse(raw) : { hgen: '' };
+  const doc = mergeDoc(old, body.doc);
+  let gen = old.hgen || crypto.randomUUID().slice(0, 8);
+  const cmds = [];
+  if (doc.hclr > (+old.hclr || 0)) { gen = crypto.randomUUID().slice(0, 8); cmds.push(['DEL', hk]); }
+  const add = (Array.isArray(body.hadd) ? body.hadd : []).filter(e => e && +e.t > doc.hclr).slice(-HMAX);
+  if (add.length) cmds.push(['RPUSH', hk, ...add.map(e => JSON.stringify(e))]);
+  cmds.push(['SET', dk, JSON.stringify({ ...doc, hgen: gen })], ['LLEN', hk]);
+  const len = (await redis(env, cmds)).pop();
+  const from = body.hgen === gen ? Math.max(Math.min(+body.hn || 0, len), len - HMAX) : Math.max(0, len - HMAX);
+  const plays = from < len ? (await redis(env, [['LRANGE', hk, from, -1]]))[0].map(s => JSON.parse(s)) : [];
+  return json({ doc, hgen: gen, hn: len, h: plays });
+}
+
 // --- temporary diagnostics: /diag shows how Discogs answers this Worker (no secrets in the output) ---
 async function diag(req, env) {
   const pick = h => Object.fromEntries([...h].filter(([k]) => /^(server|cf-ray|cf-mitigated|cf-cache-status|retry-after|x-discogs|content-type|set-cookie|ratelimit|x-ratelimit)/i.test(k)).map(([k, v]) => [k, k === 'set-cookie' ? v.slice(0, 60) : v]));
@@ -200,10 +286,11 @@ export default {
       if (p === '/covers') return await covers(req, env);
       if (p === '/login') return await login(req, env);
       if (p === '/callback') return await callback(req, env);
+      if (p === '/sync') return await sync(req, env);
       if (p.startsWith('/api/')) return await proxy(req, env);
-      return new Response('Sleeves sign-in helper is running.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+      return new Response('Sleeves sign-in helper is running. Account sync: ' + (redisCfg(env) ? 'on' : 'off (no Redis store connected)') + '.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     } catch (e) {
-      if (p.startsWith('/api/')) return new Response('Helper error', { status: 502, headers: cors(env) });
+      if (p.startsWith('/api/') || p === '/sync') return new Response('Helper error', { status: 502, headers: cors(env) });
       return backToApp(env, { dc_error: 'Something went wrong signing in.' });
     }
   },
