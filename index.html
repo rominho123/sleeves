@@ -41,22 +41,40 @@ button,input,select{font:inherit;color:inherit}
 .cap .a{color:var(--dim);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .menu{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#666;font-size:22px;cursor:pointer}
 .menu:hover{color:#fff}
-.pan{position:fixed;top:calc(60px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:40;width:min(270px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;display:none;flex-direction:column;gap:8px;font-size:12px;color:var(--dim)}
-.pan.on{display:flex}
-.pan input,.pan select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:36px;outline:none;color:#fff}
-.pan .src{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.pan .src button{height:34px;display:flex;align-items:center;justify-content:center;gap:6px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:13px}
-.pan .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
-.pan .filt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.pan .filt select{-webkit-appearance:none;appearance:none;padding:6px 18px 6px 8px;text-overflow:ellipsis;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 6px center}
-.pan .filt select.on{border-color:#fff}
-.pan .acct{display:flex;gap:14px;align-items:center}
-.pan .acct span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pan .acct a{color:#fff;cursor:pointer;text-decoration:none}
-.pan .sync{font-size:12px;color:#8e8e93;margin-top:6px}
+/* the ⋯ menu: a page like History, with the account on top and one row per page; Browse holds the list, search, filters and sort */
+.pan{position:fixed;inset:0;z-index:50;background:#000e;display:none;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.pan.on{display:grid}
 .pan [hidden]{display:none!important}
-.pan .row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
-.pan button{height:38px;border-radius:8px;border:0;background:#fff;color:#000;font-weight:600;cursor:pointer}
+.hcard.mcard header{padding:10px 8px}
+.mcard header h2{flex:1;margin:0;padding-left:10px;font-size:17px;font-weight:600}
+.mcard .mback{width:40px;height:40px;border:0;background:transparent;color:#fff;font-size:28px;line-height:1;cursor:pointer;margin-right:-10px}
+.mtop{padding:14px 18px 14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--dim)}
+.mtop .acct{display:flex;gap:16px;align-items:center;font-size:14px}
+.mtop .acct span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:600}
+.mtop .acct a{color:#fff;cursor:pointer;text-decoration:none}
+.mtop .acct a+a{color:var(--dim)}
+.mtop .sync{font-size:12px;color:#636366}
+.mtop #connect{height:40px;border-radius:20px;border:0;background:#fff;color:#000;font-weight:600;font-size:14px;cursor:pointer;margin-top:4px}
+.mtop label{color:var(--dim);font-size:13px}
+.mlist{padding:6px 0 10px}
+.mrow{display:grid;grid-template-columns:48px minmax(0,1fr) 20px;grid-template-rows:auto auto;gap:0 12px;width:100%;padding:8px 12px 8px 18px;border:0;background:transparent;color:#fff;text-align:left;cursor:pointer;align-items:center}
+.mrow:hover{background:#ffffff0a}
+.mrow i{grid-row:span 2;width:48px;height:48px;background:#1c1c1e;display:grid;place-items:center;color:#fff}
+.mrow b{align-self:end;font-weight:600;font-size:15px}
+.mrow span{align-self:start;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow em{grid-row:1/3;grid-column:3;font-style:normal;color:#636366;font-size:22px;line-height:1}
+#mbr h3{position:static;background:none;padding:14px 18px 6px}
+#mbr .mpad{padding:0 18px}
+#mbr .src{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 18px}
+#mbr .src button{height:38px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:14px;cursor:pointer}
+#mbr .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
+#mbr input,#mbr select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:40px;outline:none;color:#fff}
+#mbr .filt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 18px}
+#mbr .filt select:first-child{grid-column:1/-1}
+#mbr select{-webkit-appearance:none;appearance:none;padding:6px 22px 6px 10px;text-overflow:ellipsis;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center}
+#mbr select.on{border-color:#fff}
+#mbr .mclr{margin:14px 0 4px;border:0;background:transparent;color:var(--dim);font-size:13px;cursor:pointer;padding:6px 0}
+.hcard header .hback{width:36px;height:40px;border:0;background:transparent;color:#fff;font-size:28px;line-height:1;cursor:pointer;margin:0 0 0 -12px}
 :focus-visible{outline:2px solid #fff;outline-offset:2px}
 .ov{position:fixed;inset:0;background:#000e;display:none;place-items:center;z-index:60;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));perspective:1400px}
 .ov.on{display:grid}
@@ -100,9 +118,6 @@ body.welcome.wl .stage{opacity:0}
 .wel input:checked::after{transform:translateX(12px);background:#000}
 .wel .msg{min-height:18px;font-size:12px;color:var(--dim);margin-top:6px}
 /* listening history */
-.pan .hrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.pan .hbtn{background:#000;color:#fff;border:1px solid var(--line);font-weight:500;font-size:12px;height:34px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px}
-.pan .hbtn svg{flex:none}
 .hcard{width:100%;max-width:480px;max-height:100%;display:flex;flex-direction:column;background:#0c0c0d;border:1px solid var(--line);border-radius:14px;overflow:hidden;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
 .hcard header{display:flex;align-items:center;padding:14px 8px 10px 18px;border-bottom:1px solid var(--line)}
 .hcard .seg{flex:1;display:flex;gap:4px}
@@ -226,12 +241,12 @@ body.welcome.wl .stage{opacity:0}
 </head>
 <body>
 <button class="menu" id="menu" aria-label="Menu" aria-expanded="false">&#8943;</button>
-<div class="pan" id="pan">
+<div class="pan" id="pan" role="dialog" aria-modal="true" aria-label="Menu"><div class="hcard mcard">
+  <header><button type="button" class="mback" id="mback" aria-label="Back to menu" hidden>&#8249;</button><h2 id="mtitle">Sleeves</h2><button type="button" class="x" id="mx" aria-label="Close">&times;</button></header>
+  <div class="hl">
+  <section id="mhome">
+  <div class="mtop">
   <div id="status">Sample records.</div>
-  <div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
-  <input type="search" id="q" placeholder="Search artist or title" aria-label="Search">
-  <div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select><select id="sort" aria-label="Sort"><option value="artist">Sort: Artist</option><option value="title">Sort: Title</option><option value="year">Sort: Year</option><option value="added">Sort: Newest</option></select></div>
-  <div class="hrow"><button type="button" class="hbtn" id="hist"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>History</button><button type="button" class="hbtn" id="crate"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Crate</button><button type="button" class="hbtn" id="pls"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>Playlists</button></div>
   <div class="acct" id="acct" hidden><span id="who"></span><a id="refresh" role="button">Refresh</a><a id="signout" role="button">Sign out</a></div>
   <div class="sync" id="syncst" hidden aria-live="polite"></div>
   <form id="lf" style="display:contents">
@@ -241,7 +256,19 @@ body.welcome.wl .stage{opacity:0}
     <input type="hidden" id="user"><input type="hidden" id="token"><button id="load" hidden></button>
   </div>
   </form>
-</div>
+  </div>
+  <nav class="mlist" aria-label="Pages"><button type="button" class="mrow" id="mbrowse"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></i><b>Browse</b><span id="mbrowse-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="hist"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>History</b><span id="hist-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="crate"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><b>Crate</b><span id="crate-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="pls"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></i><b>Playlists</b><span id="pls-n"></span><em aria-hidden="true">&#8250;</em></button></nav>
+  </section>
+  <section id="mbr" hidden>
+  <h3>List</h3><div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
+  <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Search artist or title" aria-label="Search"></div>
+  <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
+  <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option></select></div>
+  <div class="mpad"><button type="button" class="mclr" id="mclr" hidden>Clear search and filters</button></div>
+  </section>
+  </div>
+  <footer id="mfoot" hidden><button type="button" class="exp" id="mshow">Show records</button></footer>
+</div></div>
 <div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."></div>
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
@@ -359,7 +386,9 @@ let wheelT;
 stage.addEventListener('wheel',e=>{e.preventDefault();const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
   target+=d/(e.deltaMode?3:120);clearTimeout(wheelT);wheelT=setTimeout(()=>target=Math.round(target),140)},{passive:false});
 /* keys */
-addEventListener('keydown',e=>{if(e.target.matches('input,select'))return;
+addEventListener('keydown',e=>{
+  if(pan.classList.contains('on')){if(e.key==='Escape'){e.preventDefault();$('mbr').hidden?menuClose():menuPage('home')}return}
+  if(e.target.matches('input,select'))return;
   if(ov.classList.contains('on')){const sh=$('card').querySelector('.sheet');if(e.key==='Escape'&&sh){sh.remove();return}
     if(e.key!=='Escape'&&e.target.closest&&e.target.closest('#card button'))return;
     if(['Escape','Enter',' '].includes(e.key)){e.preventDefault();close()}return}
@@ -373,9 +402,30 @@ pg.addEventListener('pointerdown',e=>{pgOn=true;pg.classList.add('on');pg.setPoi
 pg.addEventListener('pointermove',e=>{if(pgOn)pgAt(e)});
 const pgEnd=()=>{pgOn=false;pg.classList.remove('on')};pg.addEventListener('pointerup',pgEnd);pg.addEventListener('pointercancel',pgEnd);
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
-$('menu').onclick=()=>{const on=$('pan').classList.toggle('on');$('menu').setAttribute('aria-expanded',on)};
-/* a tap anywhere outside the menu box closes it */
-document.addEventListener('pointerdown',e=>{const pan=$('pan');if(pan.classList.contains('on')&&!pan.contains(e.target)&&!$('menu').contains(e.target)){pan.classList.remove('on');$('menu').setAttribute('aria-expanded',false)}},true);
+/* the ⋯ menu: the account on top, then a row per page (Browse, History, Crate, Playlists) */
+const pan=$('pan');
+function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
+  const f=[$('fg').value,$('fs').value,$('fy').value].filter(Boolean),q=$('q').value.trim();
+  const so={artist:'by artist',title:'by title',year:'by year',added:'newest first'}[$('sort').value];
+  $('mbrowse-n').textContent=[which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
+  const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
+  $('hist-n').textContent=today?n(today,'track','tracks')+' today':hist().length?'Nothing played today':'Nothing played yet';
+  $('crate-n').textContent=n(crate().length,'record','records');
+  $('pls-n').textContent=n(pls().length,'playlist','playlists');
+  $('mshow').textContent=list.length?'Show '+n(list.length,which==='want'?'want':'record',which==='want'?'wants':'records'):'No records match';
+  $('mclr').hidden=!(q||f.length)}
+function menuPage(k){const br=k==='browse';
+  $('mhome').hidden=br;$('mbr').hidden=!br;$('mfoot').hidden=!br;$('mback').hidden=!br;
+  $('mtitle').textContent=br?'Browse':'Sleeves';menuSubs();pan.querySelector('.hl').scrollTop=0;
+  (br?$('mback'):$('mx')).focus()}
+function menuOpen(k){close();pan.classList.add('on');$('menu').setAttribute('aria-expanded',true);menuPage(k||'home')}
+function menuClose(){if(!pan.classList.contains('on'))return;pan.classList.remove('on');$('menu').setAttribute('aria-expanded',false);stage.focus()}
+$('menu').onclick=()=>pan.classList.contains('on')?menuClose():menuOpen();
+$('mx').onclick=menuClose;$('mback').onclick=()=>menuPage('home');$('mshow').onclick=menuClose;
+$('mbrowse').onclick=()=>menuPage('browse');
+$('mclr').onclick=()=>{$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild(true);menuSubs()};
+/* a tap on the dark space around the menu closes it */
+pan.addEventListener('pointerdown',e=>{if(e.target===pan)menuClose()});
 
 /* player: plays the YouTube videos Discogs lists for a release */
 let pend=null,errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,playing=false;
@@ -584,9 +634,10 @@ function thumb(p){const im=el('img');im.alt='';im.loading='lazy';im.src=p.img||b
 let tab='hist';
 function showHist(which){if(which)tab=which;
   const c=$('card');
-  $('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false);
+  menuClose();
   c.className='hcard';c.innerHTML='';
   const hd=el('header'),seg=el('div','seg');seg.setAttribute('role','tablist');
+  const bk=el('button','hback','\u2039');bk.setAttribute('aria-label','Back to menu');bk.onclick=()=>menuOpen();hd.appendChild(bk);
   [['hist','History'],['crate','Crate'],['pl','Playlists']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);b.onclick=()=>showHist(k);seg.appendChild(b)});
   const x=el('button','x','×');x.setAttribute('aria-label','Close');x.onclick=close;hd.append(seg,x);c.appendChild(hd);
   const box=el('div','hl');c.appendChild(box);
@@ -797,7 +848,7 @@ async function exportPl(p,b){const text=plText(p);
   setTimeout(()=>{b.textContent='Export'},2000)}
 /* the picker: choose tracks (all, or just the one playing), then the playlist they go into */
 function picker(rec,trs,sel){const c=$('card');
-  $('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false);
+  menuClose();
   c.className='hcard';c.innerHTML='';
   const hd=el('header'),t=el('div','seg');t.appendChild(Object.assign(el('button','','Add to Playlist'),{tabIndex:-1}));t.firstChild.setAttribute('aria-selected',true);
   const x=el('button','x','×');x.setAttribute('aria-label','Close');x.onclick=close;hd.append(t,x);c.appendChild(hd);
@@ -871,6 +922,7 @@ function rebuild(keep){
   if(i<0)i=!keep&&all!==samples&&list.length?Math.floor(Math.random()*list.length):0;
   pos=target=i;vel=0;shown=-1;els.forEach(e=>e.dataset.i='-1');
   if(playIdx>=0)playIdx=pl?idxOf(pl):-1;
+  if(pan.classList.contains('on'))menuSubs();
 }
 $('q').oninput=()=>rebuild(true);$('sort').onchange=()=>rebuild(true);
 ['fg','fs','fy'].forEach(id=>$(id).onchange=()=>rebuild(true));
@@ -922,7 +974,7 @@ async function loadUser(u,quiet){
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
     if(my!==seq)return;
     all=out;rebuild(!!quiet);status(out.length+' '+S.noun+' from '+u+'.');
-    if(!quiet){$('pan').classList.remove('on');$('menu').setAttribute('aria-expanded',false)}
+    if(!quiet){menuClose()}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
     showAcct();
