@@ -150,7 +150,11 @@ body.welcome.wl .stage{opacity:0}
 .hrec time{color:#636366;font-size:12px;font-variant-numeric:tabular-nums}
 .hrec .a{grid-column:2/4;color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hrec ol{grid-column:2/4;margin:2px 0 0;padding:0;list-style:none;font-size:12px;color:#8e8e93}
-.hrec li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
+.hrec li{display:flex;align-items:center;gap:8px;min-height:28px}
+.hrec li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a small link to the record on Discogs at the end of each track line */
+.hrec li a.dg{flex:none;width:28px;height:28px;margin-right:-6px;display:grid;place-items:center;color:#636366;border-radius:50%}
+.hrec li a.dg:hover{color:#fff;background:#ffffff14}
 .hrec li:hover{color:#fff}
 /* the mini player at the foot of the playlist pages */
 .mini{flex:none;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 8px 8px 12px;border-top:1px solid var(--line);background:#161618}
@@ -690,7 +694,9 @@ function showHist(which){if(which)tab=which;
       r.onclick=()=>jumpTo(p);r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();jumpTo(p)}};
       grp={ol,seen:new Set()};seen.set(rk,grp);sec.appendChild(r)}
     /* newest first, so a track played twice is listed once */
-    const key=p.n+'|'+p.tr;if(!grp.seen.has(key)){grp.seen.add(key);trs++;const li=el('li','',p.n+'. '+(p.tr||'Track '+p.n));li.onclick=e=>{e.stopPropagation();jumpTo(p,p.n-1)};grp.ol.prepend(li)}});
+    const key=p.n+'|'+p.tr;if(!grp.seen.has(key)){grp.seen.add(key);trs++;const li=el('li');li.appendChild(el('span','',p.n+'. '+(p.tr||'Track '+p.n)));
+      if(p.id){const a=el('a','dg');a.href=discogsUrl({id:p.id});a.target='_blank';a.rel='noopener';a.setAttribute('aria-label','View '+p.title+' on Discogs');a.title='View on Discogs';
+        a.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';a.onclick=e=>e.stopPropagation();li.appendChild(a)}li.onclick=e=>{e.stopPropagation();jumpTo(p,p.n-1)};grp.ol.prepend(li)}});
   sum();
   if(h.length){const f=el('footer'),b=el('button','','Clear history');
     b.onclick=()=>{if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to clear all';return}
