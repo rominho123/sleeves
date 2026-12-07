@@ -155,7 +155,7 @@ body.welcome.wl .stage{opacity:0}
 .plside input.nm{font-size:18px;font-weight:600}
 .plmeta{color:var(--dim);font-size:13px}
 .plbar{display:flex;align-items:center;gap:8px;margin-top:8px}
-.plbar .pp{height:34px;padding:0 16px;border-radius:17px;border:1px solid #fff;background:#fff;color:#000;font-weight:600;font-size:14px;cursor:pointer}
+.plbar .pp{display:inline-flex;align-items:center;justify-content:center;height:34px;padding:0 16px;line-height:1;text-align:center;-webkit-appearance:none;appearance:none;border-radius:17px;border:1px solid #fff;background:#fff;color:#000;font-weight:600;font-size:14px;cursor:pointer}
 .plbar .pp.alt{background:transparent;color:#fff;border-color:var(--line)}
 .plbar .more{margin-left:auto}
 .hcard button.more{flex:none;width:36px;height:36px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;border-radius:50%}
@@ -167,6 +167,10 @@ body.welcome.wl .stage{opacity:0}
 .chips .clr{width:30px;padding:0;font-size:18px;line-height:1;color:var(--dim)}
 .trk{display:grid;grid-template-columns:48px minmax(0,1fr) 36px;gap:12px;align-items:center;padding:8px 8px 8px 18px;cursor:pointer}
 .trk:hover{background:#ffffff0a}
+.hrec.plr{align-items:center;grid-template-rows:auto auto}
+.hrec.plr img{grid-row:span 2}
+.hrec.plr b{align-self:end}
+.hrec.plr .a{align-self:start}
 .trk img{width:48px;height:48px;object-fit:cover;background:#1c1c1e;display:block}
 .trk .tx{display:flex;flex-direction:column}
 .trk b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -461,8 +465,11 @@ const recIdx=rid=>rid?list.findIndex(it=>it.id===rid||it.wid===rid):-1;
 function startQ(follow){const e=queue[qi];playIdx=recIdx(e.rid);if(follow&&playIdx>=0)target=playIdx;
   tracks=[{id:e.v,title:e.tr}];ti=0;cur=e;$('padd').hidden=false;
   pend={it:{id:e.rid,title:e.title,artist:e.artist,img:e.img},n:e.n-1,tr:{title:e.tr}};
-  $('seek').hidden=false;np(qname+' · '+(qi+1)+'/'+queue.length+'  '+e.tr);player.loadVideoById(e.v);setPlaying(true)}
-async function playList(p,k){if(!p.items.length)return;close();
+  $('seek').hidden=false;np(qname+' · '+(qi+1)+'/'+queue.length+'  '+e.tr);player.loadVideoById(e.v);setPlaying(true);plNow()}
+/* mark the track that is playing on the playlist page, if it is open */
+function plNow(){const k=cur?plKey(cur):'';document.querySelectorAll('#card .trk').forEach(r=>r.classList.toggle('now',!!queue&&r.dataset.k===k))}
+/* stay: started from the playlist page, which then stays open (the music plays underneath) */
+async function playList(p,k,stay){if(!p.items.length)return;if(!stay)close();
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly.');return}
   queue=p.items.slice();qname=p.name;qi=Math.max(0,Math.min(k||0,queue.length-1));
   if(ready)return startQ(true);
@@ -720,7 +727,7 @@ function plMenu(p){sheet(sheetHead(coverImg(p),p.name,plCount(p.items.length)),[
     const d=jget(DKEY,{});d.p=d.p||{};d.p[p.id]=Date.now();jset(DKEY,d);savePls(pls().filter(q=>q.id!==p.id));plOpen=null;showHist('pl')},'red']]),'red']])}
 function trackMenu(p,e,k){const i=()=>{const t=thumb(e);return t};
   sheet(sheetHead(i(),e.tr||'Track '+e.n,e.artist+' · '+e.title),[
-  ['play','Play',()=>playList(p,p.items.indexOf(e))],
+  ['play','Play',()=>playList(p,p.items.indexOf(e),true)],
   ['rec','Go to record',()=>jumpTo({id:e.rid,title:e.title,artist:e.artist})],
   ['add','Add to another playlist',()=>{const{v,tr,n,...rec}=e;picker(rec,[{v,tr,n}],[0])}],
   k>0&&['up','Move up',()=>{plEdit(p.id,q=>{q.items.splice(k-1,0,q.items.splice(k,1)[0])});redraw()}],
@@ -735,8 +742,7 @@ function showPl(box,c){
     if(!a.length)box.appendChild(el('div','empty','No playlists yet. Make one below, then add tracks with + next to the playing track, or from a record’s details.'));
     else{const h3=el('h3','','Playlists');h3.appendChild(el('span','',a.length+(a.length===1?' playlist':' playlists')));box.appendChild(h3)}
     a.forEach(q=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
-      const arts=[...new Set(q.items.map(e=>e.artist))];
-      r.append(coverImg(q),el('b','',q.name),el('time','',plCount(q.items.length)),el('div','a',arts.length?arts.slice(0,3).join(', ')+(arts.length>3?'…':''):'Empty'));
+      r.classList.add('plr');r.append(coverImg(q),el('b','',q.name),el('div','a',plCount(q.items.length)));
       const op=()=>{plOpen=q.id;showHist('pl');$('card').querySelector('.hl').scrollTop=0};r.onclick=op;r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();op()}};box.appendChild(r)});
     const f=el('footer'),b=el('button','exp','New playlist');
     b.onclick=()=>{f.replaceWith(Object.assign(el('footer'),{style:'padding:0'}));c.lastChild.appendChild(nameRow('Create',v=>{plOpen=plNew(v).id;showHist('pl')}))};
@@ -753,16 +759,17 @@ function showPl(box,c){
     i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();done()}if(e.key==='Escape'){i.onblur=null;redraw()}};i.onblur=done;nm.replaceWith(i);i.focus();i.select()};
   const recs=plRecs(p).length;
   const meta=el('div','plmeta',plCount(p.items.length)+(recs?' · '+recs+(recs===1?' record':' records'):''));
-  /* the style filter: tick one or more; a track shows when its record has any of them */
-  const on=plFilt.get(p.id)||new Set(),cnt=new Map();
-  p.items.forEach(e=>new Set(stylesOf(e)).forEach(s=>cnt.set(s,(cnt.get(s)||0)+1)));
-  [...on].forEach(s=>{if(!cnt.has(s))on.delete(s)});plFilt.set(p.id,on);
-  const shown=on.size?p.items.filter(e=>stylesOf(e).some(s=>on.has(s))):p.items;
+  /* the style filter: tick one or more; a track shows only when its record has every ticked style on Discogs */
+  const on=plFilt.get(p.id)||new Set(),all_=new Set(p.items.flatMap(stylesOf));
+  [...on].forEach(s=>{if(!all_.has(s))on.delete(s)});plFilt.set(p.id,on);
+  const shown=on.size?p.items.filter(e=>{const st=stylesOf(e);return[...on].every(s=>st.includes(s))}):p.items;
+  /* only styles that the tracks still shown have, so every chip narrows the list instead of emptying it */
+  const cnt=new Map();shown.forEach(e=>new Set(stylesOf(e)).forEach(s=>cnt.set(s,(cnt.get(s)||0)+1)));
   const sub={name:p.name+(on.size?' ('+[...on].join(', ')+')':''),items:shown};
   const bar=el('div','plbar');
-  if(shown.length){const pb=el('button','pp','Play');pb.onclick=()=>playList(sub,0);
+  if(shown.length){const pb=el('button','pp','Play');pb.onclick=()=>playList(sub,0,true);
     const sh=el('button','pp alt','Shuffle');
-    sh.onclick=()=>{const a=shown.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}playList({name:sub.name,items:a},0)};bar.append(pb,sh)}
+    sh.onclick=()=>{const a=shown.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}playList({name:sub.name,items:a},0,true)};bar.append(pb,sh)}
   const more=el('button','more','⋯');more.setAttribute('aria-label','Playlist options');more.onclick=()=>plMenu(p);bar.appendChild(more);
   side.append(nm,meta,bar);
   if(cnt.size){const ch=el('div','chips');ch.setAttribute('role','group');ch.setAttribute('aria-label','Filter by style');
@@ -778,7 +785,7 @@ function showPl(box,c){
     if(nowK&&plKey(e)===nowK)r.classList.add('now');
     const tx=el('div','tx');tx.append(el('b','',e.tr||'Track '+e.n),el('span','',e.artist+' · '+e.title));
     const m=el('button','more','⋯');m.setAttribute('aria-label','More for '+(e.tr||'this track'));m.onclick=ev=>{ev.stopPropagation();trackMenu(p,e,k)};
-    r.append(thumb(e),tx,m);r.onclick=()=>playList(sub,j);r.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();playList(sub,j)}};box.appendChild(r)});
+    r.append(thumb(e),tx,m);r.dataset.k=plKey(e);r.onclick=()=>playList(sub,j,true);r.onkeydown=ev=>{if(ev.key==='Enter'){ev.stopPropagation();playList(sub,j,true)}};box.appendChild(r)});
   fillStyles()}
 /* a playlist as a plain note, with each record's Discogs link (Discogs' API can't create Lists, so this is the way across) */
 function plText(p){const recs=[];p.items.forEach(e=>{if(e.rid&&!recs.some(r=>r.rid===e.rid))recs.push(e)});
