@@ -315,7 +315,7 @@ const np=t=>{$('np').textContent=t};
 function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play')}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
-  player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1},events:{onReady:()=>{ready=true},
+  player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
     onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;sysPause=false;setPlaying(true);logPlay();meta()}
       else if(e.data===2){if(want&&document.hidden&&Date.now()-hidAt<2000){sysPause=true;setTimeout(()=>player.playVideo(),300)}else{sysPause=false;setPlaying(false)}}}}})}
