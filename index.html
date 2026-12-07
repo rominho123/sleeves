@@ -568,7 +568,6 @@ let syncing=false,again=false,syncT=0,noStore=false;
 function touch(){clearTimeout(syncT);syncT=setTimeout(sync,1500)}
 /* what the menu says about syncing, under the account name */
 function syncNote(t){const e=$('syncst');if(e){e.textContent=t;e.hidden=!t}}
-const hm=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 async function sync(){
   if(!HELPER||noStore||location.protocol==='file:')return;
   /* signed in with Connect with Discogs, or with an older personal token: either one identifies the account */
@@ -592,7 +591,8 @@ async function sync(){
     const hs=new Map();[...jget('rf-hist',[]),...(j.h||[])].forEach(e=>{if(e&&e.t>m.hclr)hs.set(playKey(e),e)});
     jset('rf-hist',[...hs.values()].sort((a,b)=>a.t-b.t).slice(-HMAX));
     jset(SKEY,{u,hgen:j.hgen,hn:j.hn});
-    syncNote('History, Crate and Playlists synced at '+hm(Date.now())+' ('+m.pl.length+(m.pl.length===1?' playlist':' playlists')+').');
+    /* synced: the menu stays quiet; only a problem shows a line there */
+    syncNote('');
     if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')])!==before)synced()}
   catch(e){syncNote('Not synced: couldn\u2019t reach the helper ('+(e&&e.message||e)+'). Tap Refresh to try again.')}finally{syncing=false;if(again){again=false;touch()}}}
 /* coming back to the app, or the page being restored from memory, checks for news from other devices */
