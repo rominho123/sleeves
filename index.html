@@ -146,52 +146,42 @@ body.welcome.wl .stage{opacity:0}
 .padd:hover{color:#fff}.padd[hidden]{display:none}
 /* playlists, laid out like Spotify: a grid of covers; inside, a big cover, play buttons, style chips and a plain track list */
 .hcard{position:relative}
-.hcard.pls{height:100%}
 .hcard.pls .hl{flex:1;padding-top:0}
-.plgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 14px;padding:14px 18px 8px}
-.pltile{cursor:pointer;display:flex;flex-direction:column;gap:2px}
-.pltile img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#1c1c1e;border-radius:6px;margin-bottom:6px;box-shadow:0 6px 18px #0008;transition:transform .15s}
-.pltile:active img{transform:scale(.97)}
-.pltile b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pltile span{font-size:12px;color:var(--dim)}
-.hero{position:relative;display:flex;justify-content:center;padding:44px 18px 18px;overflow:hidden}
-.hero .hbg{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(40px) saturate(1.3);opacity:.55;pointer-events:none}
-.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(#0c0c0d00 30%,#0c0c0d);pointer-events:none}
-.hero .hcv{position:relative;z-index:1;width:min(58%,220px);aspect-ratio:1;object-fit:cover;background:#1c1c1e;box-shadow:0 12px 36px #000a;cursor:pointer}
-.hero .back{position:absolute;z-index:2;left:8px;top:6px;width:40px;height:40px;padding:0;border-radius:50%;border:0;background:#0006;color:#fff;font-size:26px;line-height:1;cursor:pointer}
-.hcard .plname{margin:4px 18px 0;font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere;cursor:text}
-.hcard .hl>input.nm{display:block;margin:4px 18px 0;width:calc(100% - 36px);font-size:20px;font-weight:700}
-.plmeta{margin:4px 18px 0;color:var(--dim);font-size:13px}
-.plbar{display:flex;align-items:center;gap:6px;padding:6px 14px 8px 10px}
-.plbar .more{margin-right:auto}
-.hcard button.more{flex:none;width:40px;height:40px;border:0;background:transparent;color:var(--dim);font-size:22px;line-height:1;cursor:pointer;border-radius:50%}
+.hcard .back{display:block;border:0;background:transparent;color:var(--dim);font-size:13px;padding:12px 18px 0;cursor:pointer}
+.pltop{display:grid;grid-template-columns:104px minmax(0,1fr);gap:14px;padding:12px 18px 14px;align-items:end}
+.pltop .plcv{width:104px;height:104px;object-fit:cover;display:block;background:#1c1c1e;cursor:pointer}
+.plside{display:flex;flex-direction:column;gap:2px}
+.hcard .plname{margin:0;font-size:20px;font-weight:600;line-height:1.2;overflow-wrap:anywhere;cursor:text;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.plside input.nm{font-size:18px;font-weight:600}
+.plmeta{color:var(--dim);font-size:13px}
+.plbar{display:flex;align-items:center;gap:8px;margin-top:8px}
+.plbar .pp{height:34px;padding:0 16px;border-radius:17px;border:1px solid #fff;background:#fff;color:#000;font-weight:600;font-size:14px;cursor:pointer}
+.plbar .pp.alt{background:transparent;color:#fff;border-color:var(--line)}
+.plbar .more{margin-left:auto}
+.hcard button.more{flex:none;width:36px;height:36px;border:0;background:transparent;color:var(--dim);font-size:20px;line-height:1;cursor:pointer;border-radius:50%}
 .hcard button.more:hover{color:#fff}
-.plbar .shuf{width:44px;height:44px;border:0;background:transparent;color:var(--dim);display:grid;place-items:center;cursor:pointer;border-radius:50%}
-.plbar .bigplay{width:52px;height:52px;border:0;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center;cursor:pointer;transition:transform .15s}
-.plbar .bigplay svg{width:26px;height:26px;margin-left:3px}
-.plbar .bigplay:active{transform:scale(.94)}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 18px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:0 18px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
-.chips button{flex:none;height:32px;padding:0 14px;border-radius:16px;border:0;background:#2a2a2d;color:#fff;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
-.chips button[aria-pressed=true]{background:#fff;color:#000}
-.chips .clr{width:32px;padding:0;font-size:18px;line-height:1;color:var(--dim)}
-.trk{display:grid;grid-template-columns:44px minmax(0,1fr) 40px;gap:12px;align-items:center;padding:5px 6px 5px 18px;cursor:pointer}
+.chips button{flex:none;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.chips button[aria-pressed=true]{background:#fff;border-color:#fff;color:#000}
+.chips .clr{width:30px;padding:0;font-size:18px;line-height:1;color:var(--dim)}
+.trk{display:grid;grid-template-columns:48px minmax(0,1fr) 36px;gap:12px;align-items:center;padding:8px 8px 8px 18px;cursor:pointer}
 .trk:hover{background:#ffffff0a}
-.trk img{width:44px;height:44px;object-fit:cover;background:#1c1c1e;display:block}
+.trk img{width:48px;height:48px;object-fit:cover;background:#1c1c1e;display:block}
 .trk .tx{display:flex;flex-direction:column}
-.trk b{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trk b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk span{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trk.now b{font-weight:700}
 .trk.now b::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#fff;margin:0 7px 2px 0;vertical-align:middle}
 /* the ⋯ sheet */
 .sheet{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;justify-content:flex-end}
 .shbg{position:absolute;inset:0;background:#000a;animation:fade .2s}
-.shp{position:relative;background:#1c1c1e;border-radius:14px 14px 0 0;padding:8px 0 calc(6px + env(safe-area-inset-bottom));max-height:88%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
+.shp{position:relative;background:var(--panel);border-top:1px solid var(--line);border-radius:14px 14px 0 0;padding:8px 0 calc(6px + env(safe-area-inset-bottom));max-height:88%;overflow:auto;animation:up .25s cubic-bezier(.2,.8,.2,1)}
 .shh{display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 12px;padding:10px 18px 14px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .shh img{grid-row:span 2;width:48px;height:48px;object-fit:cover;background:#2c2c2e}
 .shh b{align-self:end;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shh span{color:var(--dim);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.shp>button{display:flex;align-items:center;gap:16px;width:100%;height:50px;padding:0 20px;border:0;background:transparent;color:#fff;font-size:15px;text-align:left;cursor:pointer}
+.shp>button{display:flex;align-items:center;gap:14px;width:100%;height:46px;padding:0 18px;border:0;background:transparent;color:#fff;font-size:14px;text-align:left;cursor:pointer}
 .shp>button:hover{background:#ffffff0d}
 .shp>button svg{flex:none;color:var(--dim)}
 .shp>button.red,.shp>button.red svg{color:#ff453a}
@@ -705,7 +695,7 @@ const SI={play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',
   share:'<path d="M12 15V3M7 8l5-5 5 5M5 13v8h14v-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
   del:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   shuf:'<path d="M3 7h3c5 0 7 10 12 10h3M3 17h3c2 0 3.5-1.6 4.7-3.6M14 8.2C15 7.4 16.4 7 18 7h3M18 4l3 3-3 3M18 14l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'};
-const ico=k=>'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">'+SI[k]+'</svg>';
+const ico=k=>'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">'+SI[k]+'</svg>';
 /* a sheet that slides up from the bottom of the card, like Spotify's ⋯ menus */
 function sheet(head,opts,extra){const c=$('card');c.querySelector('.sheet')?.remove();
   const w=el('div','sheet'),bg=el('div','shbg'),pn=el('div','shp');pn.setAttribute('role','menu');
@@ -743,18 +733,19 @@ function showPl(box,c){
   c.classList.add('pls');
   if(!p){plOpen=null;const a=pls().sort((x,y)=>y.t-x.t);
     if(!a.length)box.appendChild(el('div','empty','No playlists yet. Make one below, then add tracks with + next to the playing track, or from a record’s details.'));
-    const g=el('div','plgrid');box.appendChild(g);
-    a.forEach(q=>{const r=el('div','pltile');r.setAttribute('role','button');r.tabIndex=0;
-      r.append(coverImg(q),el('b','',q.name),el('span','','Playlist · '+plCount(q.items.length)));
-      const op=()=>{plOpen=q.id;showHist('pl');$('card').querySelector('.hl').scrollTop=0};r.onclick=op;r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();op()}};g.appendChild(r)});
+    else{const h3=el('h3','','Playlists');h3.appendChild(el('span','',a.length+(a.length===1?' playlist':' playlists')));box.appendChild(h3)}
+    a.forEach(q=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
+      const arts=[...new Set(q.items.map(e=>e.artist))];
+      r.append(coverImg(q),el('b','',q.name),el('time','',plCount(q.items.length)),el('div','a',arts.length?arts.slice(0,3).join(', ')+(arts.length>3?'…':''):'Empty'));
+      const op=()=>{plOpen=q.id;showHist('pl');$('card').querySelector('.hl').scrollTop=0};r.onclick=op;r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();op()}};box.appendChild(r)});
     const f=el('footer'),b=el('button','exp','New playlist');
     b.onclick=()=>{f.replaceWith(Object.assign(el('footer'),{style:'padding:0'}));c.lastChild.appendChild(nameRow('Create',v=>{plOpen=plNew(v).id;showHist('pl')}))};
     f.appendChild(b);c.appendChild(f);fillStyles();return}
-  /* the top: big cover over a blur of itself, the name, and the play buttons */
-  const hero=el('div','hero'),bgi=coverImg(p,'hbg');bgi.setAttribute('aria-hidden','true');
-  const bk=el('button','back','‹');bk.setAttribute('aria-label','Back to playlists');bk.onclick=()=>{plOpen=null;showHist('pl')};
-  const cv=coverImg(p,'hcv');if(p.items.length){cv.title='Change cover';cv.onclick=()=>coverSheet(p)}
-  hero.append(bgi,bk,cv);box.appendChild(hero);
+  /* the top: the cover, and beside it the name, the counts and the play buttons */
+  const bk=el('button','back','‹ Playlists');bk.onclick=()=>{plOpen=null;showHist('pl')};box.appendChild(bk);
+  const top=el('div','pltop'),side=el('div','plside');
+  const cv=coverImg(p,'plcv');if(p.items.length){cv.title='Change cover';cv.onclick=()=>coverSheet(p)}
+  top.append(cv,side);box.appendChild(top);
   const nm=el('h2','plname',p.name);nm.title='Rename';
   /* tap the name to rename */
   nm.onclick=()=>{const i=el('input','nm');i.value=p.name;i.maxLength=60;i.enterKeyHint='done';
@@ -768,11 +759,12 @@ function showPl(box,c){
   [...on].forEach(s=>{if(!cnt.has(s))on.delete(s)});plFilt.set(p.id,on);
   const shown=on.size?p.items.filter(e=>stylesOf(e).some(s=>on.has(s))):p.items;
   const sub={name:p.name+(on.size?' ('+[...on].join(', ')+')':''),items:shown};
-  const bar=el('div','plbar'),more=el('button','more','⋯');more.setAttribute('aria-label','Playlist options');more.onclick=()=>plMenu(p);bar.appendChild(more);
-  if(shown.length){const sh=el('button','shuf');sh.innerHTML=ico('shuf');sh.setAttribute('aria-label','Shuffle play');
-    sh.onclick=()=>{const a=shown.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}playList({name:sub.name,items:a},0)};
-    const pb=el('button','bigplay');pb.innerHTML=ico('play');pb.setAttribute('aria-label','Play');pb.onclick=()=>playList(sub,0);bar.append(sh,pb)}
-  box.append(nm,meta,bar);
+  const bar=el('div','plbar');
+  if(shown.length){const pb=el('button','pp','Play');pb.onclick=()=>playList(sub,0);
+    const sh=el('button','pp alt','Shuffle');
+    sh.onclick=()=>{const a=shown.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}playList({name:sub.name,items:a},0)};bar.append(pb,sh)}
+  const more=el('button','more','⋯');more.setAttribute('aria-label','Playlist options');more.onclick=()=>plMenu(p);bar.appendChild(more);
+  side.append(nm,meta,bar);
   if(cnt.size){const ch=el('div','chips');ch.setAttribute('role','group');ch.setAttribute('aria-label','Filter by style');
     if(on.size){const cl=el('button','clr','×');cl.setAttribute('aria-label','Clear styles');cl.onclick=()=>{on.clear();redraw()};ch.appendChild(cl)}
     [...cnt].sort((a,b)=>(on.has(b[0])-on.has(a[0]))||b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([s])=>{const b=el('button','',s);b.setAttribute('aria-pressed',on.has(s));
@@ -780,6 +772,7 @@ function showPl(box,c){
     box.appendChild(ch)}
   if(!p.items.length)box.appendChild(el('div','empty','Empty. While a record plays, tap + next to the track name to add it here.'));
   else if(!shown.length)box.appendChild(el('div','empty','No tracks with those styles.'));
+  else{const h3=el('h3','',on.size?'Tracks · '+[...on].join(', '):'Tracks');h3.appendChild(el('span','',plCount(shown.length)));box.appendChild(h3)}
   const nowK=queue&&cur?plKey(cur):'';
   shown.forEach((e,j)=>{const k=p.items.indexOf(e),r=el('div','trk');r.setAttribute('role','button');r.tabIndex=0;
     if(nowK&&plKey(e)===nowK)r.classList.add('now');
