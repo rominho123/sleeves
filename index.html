@@ -65,6 +65,7 @@ button,input,select{font:inherit;color:inherit}
 .mrow em{grid-row:1/3;grid-column:3;font-style:normal;color:#636366;font-size:22px;line-height:1}
 #mbr h3{position:static;background:none;padding:14px 18px 6px}
 #mbr .mpad{padding:0 18px}
+#mbr .qhint{color:var(--dim);font-size:12px;padding:6px 2px 0}
 #mbr .src{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 18px}
 #mbr .src button{height:38px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:14px;cursor:pointer}
 #mbr .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
@@ -281,7 +282,7 @@ body.welcome.wl .stage{opacity:0}
   </section>
   <section id="mbr" hidden>
   <h3>List</h3><div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
-  <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Search artist or title" aria-label="Search"></div>
+  <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Artist, title, label or track" aria-label="Search"><div class="qhint" id="qhint" aria-live="polite" hidden></div></div>
   <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
   <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option></select></div>
   <div class="mpad"><button type="button" class="mclr" id="mclr" hidden>Clear search and filters</button></div>
@@ -479,11 +480,13 @@ document.addEventListener('visibilitychange',()=>{
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const r=await dget('/releases/'+it.id);
-  if(!r.ok)throw new Error('Discogs answered '+r.status+'.');const j=await r.json();
+  if(!r.ok)throw new Error('Discogs answered '+r.status+'.');fromRelease(it,await r.json());return it.tracks}
+/* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
+function fromRelease(it,j){
   if(!it.img&&j.images&&j.images[0])it.img=j.images[0].uri;
   if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;
-  return it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
-}
+  if(!it.tracks)it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
+  keepTl(it,j)}
 function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
@@ -971,7 +974,8 @@ function rebuild(keep){
   const pl=list[playIdx];
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(target)];
   fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value;
-  list=all.filter(it=>(!q||(it.artist+' '+it.title).toLowerCase().includes(q))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy));
+  const qw=fold(q).split(/\s+/).filter(Boolean);
+  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
@@ -986,7 +990,35 @@ function rebuild(keep){
   if(playIdx>=0)playIdx=pl?idxOf(pl):-1;
   if(pan.classList.contains('on'))menuSubs();
 }
-$('q').oninput=()=>rebuild(true);$('sort').onchange=()=>rebuild(true);
+$('q').oninput=()=>rebuild(true);
+/* search: every word typed must show up in the artist, title, label (or catalogue number) or a track name; accents and case don't matter.
+   The collection list from Discogs has no track names, so they come from each record's own page, fetched slowly in the
+   background (well under Discogs' 60 a minute, leaving room for playback) and kept on this device. */
+const fold=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const TLKEY='rf-tl';let tl={};try{tl=JSON.parse(localStorage.getItem(TLKEY)||'{}')||{}}catch(e){}
+const hay=it=>fold([it.artist,it.title,it.lb||it.label,it.id?tl[it.id]||'':''].join('\n'));
+function keepTl(it,j){if(!it.id)return;
+  tl[it.id]=(j.tracklist||[]).filter(t=>t.type_!=='heading'&&t.title).map(t=>t.title).join(' / ');
+  try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}
+  const q=$('q').value.trim();if(q&&!list.includes(it)&&all.includes(it))rebuild(true);else tlNote()}
+const tlTodo=()=>all===samples?[]:all.filter(it=>it.id&&!(it.id in tl));
+function tlNote(){const h=$('qhint'),n=all.filter(it=>it.id).length,left=tlTodo().length;
+  h.hidden=!(left&&signedIn()&&location.protocol!=='file:');
+  if(!h.hidden)h.textContent='Track names ready for '+(n-left)+' of '+n+' records, the rest are on their way.'}
+let tlT=0,tlBusy=false;
+function tlCrawl(ms){clearTimeout(tlT);tlT=setTimeout(tlStep,ms==null?3000:ms)}
+async function tlStep(){
+  if(tlBusy||document.hidden||!signedIn()||location.protocol==='file:')return;
+  const it=tlTodo()[0];tlNote();if(!it)return;
+  tlBusy=true;let wait=2500;
+  try{const r=await dget('/releases/'+it.id);
+    if(r.ok)fromRelease(it,await r.json());
+    else if(r.status===404){tl[it.id]='';try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}}
+    else wait=r.status===429?61000:30000}
+  catch(e){wait=30000}
+  tlBusy=false;tlCrawl(wait)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tlCrawl()});
+$('sort').onchange=()=>rebuild(true);
 ['fg','fs','fy'].forEach(id=>$(id).onchange=()=>rebuild(true));
 /* genre, style and year menus list only what the current list holds; style follows the chosen genre */
 function fillFilters(){
@@ -1004,7 +1036,7 @@ const status=t=>{$('status').textContent=t;$('wmsg').textContent=welcome()?t:''}
 const norm=r=>{const b=r.basic_information||{};const ar=(b.artists||[]).map(a=>a.name.replace(/\s\(\d+\)$/,'')).join(', ');
   const f=(b.formats||[])[0];return{id:r.id,title:b.title||'Untitled',artist:ar||'Unknown artist',year:b.year||0,
   format:f?(f.qty>1?f.qty+'x':'')+f.name+((f.descriptions||[]).length?', '+f.descriptions.slice(0,2).join(', '):''):'',
-  label:((b.labels||[])[0]||{}).name||'',genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),g:b.genres||[],s:b.styles||[],
+  label:((b.labels||[])[0]||{}).name||'',lb:(b.labels||[]).map(l=>l.name+' '+(l.catno||'')).join(' / '),genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),g:b.genres||[],s:b.styles||[],
   img:/spacer\.gif/.test(b.cover_image||'')?'':(b.cover_image||''),added:Date.parse(r.date_added)||0,date:(r.date_added||'').slice(0,10)}};
 /* two lists: the collection and the wantlist, each cached on the device */
 const SRC={coll:{key:'rf-coll',noun:'records',path:'collection/folders/0/releases',field:'releases'},want:{key:'rf-want',noun:'wants',path:'wants',field:'wants'}};
@@ -1013,7 +1045,7 @@ const cached=k=>{try{return JSON.parse(localStorage.getItem(SRC[k].key)||'null')
 function showSrc(){document.querySelectorAll('.src button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src===which))}
 function setSrc(k){if(k===which)return;which=k;showSrc();try{localStorage.setItem('rf-src',k)}catch(e){}
   const c=cached(k),u=$('user').value.trim();
-  all=c&&c.length?c:(k==='coll'?samples:[]);rebuild();
+  all=c&&c.length?c:(k==='coll'?samples:[]);rebuild();tlCrawl();
   status(c?c.length+' '+SRC[k].noun+(u?' from '+u:'')+'.':(k==='want'?'Your wantlist':'Your collection')+' isn’t loaded yet.');
   if(u&&signedIn()&&location.protocol!=='file:')loadUser(u,true)}
 document.querySelectorAll('.src button').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
@@ -1035,7 +1067,7 @@ async function loadUser(u,quiet){
     }while(page<=pages);
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
     if(my!==seq)return;
-    all=out;rebuild(!!quiet);status(out.length+' '+S.noun+' from '+u+'.');
+    all=out;rebuild(!!quiet);status(out.length+' '+S.noun+' from '+u+'.');tlCrawl();
     if(!quiet){menuClose()}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
@@ -1064,7 +1096,7 @@ let back='';{const h=new URLSearchParams(location.hash.slice(1));
       try{const keep=localStorage.getItem('rf-keep')!=='0';(keep?localStorage:sessionStorage).setItem('rf-dc',dc);if(!keep)localStorage.removeItem('rf-dc');localStorage.setItem('rf-user',u);localStorage.removeItem('rf-token')}catch(e){}
       $('token').value='';back=u}
     else{setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
-showAcct();size();rebuild();if(welcome()){pos=target=firstAt();idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
+showAcct();size();rebuild();tlCrawl();if(welcome()){pos=target=firstAt();idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
 if(back&&!snap.length)loadUser(back);else if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
 sync();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
