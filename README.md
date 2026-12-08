@@ -34,3 +34,7 @@ Enjoy!
 
 
 
+
+## License
+
+MIT. See [LICENSE](LICENSE).
