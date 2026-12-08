@@ -454,7 +454,7 @@ let pend=null,errs=0,player=null,ready=false,ytP=null,tracks=[],ti=0,playIdx=-1,
 let queue=null,qi=0,qname='',cur=null;
 /* background play: want = the listener wants sound; when iPhone pauses the player as the app goes to the
    background (or the screen locks) we try to carry on, and resume on return if that was refused */
-let want=false,hidAt=0,sysPause=false;
+let want=false,hidAt=0,away=null;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
 function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
@@ -462,8 +462,10 @@ function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
-    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;sysPause=false;setPlaying(true);logPlay();meta()}
-      else if(e.data===2){if(want&&document.hidden&&Date.now()-hidAt<2000){sysPause=true;setTimeout(()=>player.playVideo(),300)}else{sysPause=false;setPlaying(false)}}}}})}
+    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta()}
+      /* a pause that comes while we're away (or is only delivered as we come back) isn't the listener's:
+         keep wanting sound, and try once straight away in case iPhone lets it carry on */
+      else if(e.data===2){if(away&&away.on){if(document.hidden&&Date.now()-hidAt<2000)setTimeout(()=>player.playVideo(),300)}else setPlaying(false)}}}})}
 /* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
 function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
   try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
@@ -472,10 +474,21 @@ if(navigator.mediaSession){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setA
   h('pause',()=>{if(player&&ready){player.pauseVideo();setPlaying(false)}});
   h('nexttrack',()=>next());h('previoustrack',()=>prev());
   h('seekto',d=>{if(player&&ready&&d.seekTime!=null)player.seekTo(d.seekTime,true)})}
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){hidAt=Date.now();return}
-  /* back in the app: if iPhone stopped the music on the way out, pick it up again */
-  if(sysPause&&want&&player&&ready){const st=player.getPlayerState();if(st!==1&&st!==3)player.playVideo()}sysPause=false});
+/* leaving and coming back: note what was sounding when we left. On return, if iPhone stopped it
+   (still near where we left it, or the next track never started), play on without a tap.
+   A pause well after leaving (from the lock screen, say) is respected. */
+const vid=()=>{try{return(player.getVideoData()||{}).video_id||''}catch(e){return''}};
+function goAway(){if(away||!player||!ready)return;hidAt=Date.now();
+  const st=player.getPlayerState();away={on:want&&(st===1||st===3),t:player.getCurrentTime()||0,v:vid()}}
+function comeBack(){const a=away;if(!a)return;away=null;if(!a.on||!player||!ready)return;
+  const tryPlay=n=>{const st=player.getPlayerState();if(st===1||st===3){setPlaying(true);return}
+    const moved=vid()!==a.v,t=player.getCurrentTime()||0;
+    if((moved&&st!==2)||(moved&&t<5)||(!moved&&t-a.t<5)){player.playVideo();setPlaying(true);if(n<3)setTimeout(()=>tryPlay(n+1),700)}
+    else setPlaying(false)};
+  /* events held back while we were away arrive first; give them a moment */
+  away={on:true,t:a.t,v:a.v};setTimeout(()=>{away=null;tryPlay(0)},250)}
+document.addEventListener('visibilitychange',()=>document.hidden?goAway():comeBack());
+addEventListener('pagehide',goAway);addEventListener('pageshow',()=>{if(!document.hidden)comeBack()});
 async function tracksFor(it){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
   const r=await dget('/releases/'+it.id);
