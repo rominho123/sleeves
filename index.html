@@ -66,7 +66,11 @@ button,input,select{font:inherit;color:inherit}
 #mbr h3{position:static;background:none;padding:14px 18px 6px}
 #mbr .mpad{padding:0 18px}
 #mbr .qhint{color:var(--dim);font-size:12px;padding:6px 2px 0}
-#mbr .src{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 18px}
+#mbr .src{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:0 18px}
+#mbr .shopf{display:flex;gap:6px;padding:8px 18px 0}
+#mbr .shopf button{flex:none;height:40px;padding:0 14px;border-radius:8px;background:#fff;color:#000;border:0;font-weight:600;font-size:14px;cursor:pointer}
+#mbr .shopn{color:var(--dim);font-size:12px;padding:6px 18px 0;line-height:1.4}
+#mbr .shopn a{color:var(--dim)}
 #mbr .src button{height:38px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;background:#000;color:var(--dim);border:1px solid var(--line);font-weight:500;font-size:14px;cursor:pointer}
 #mbr .src button[aria-pressed=true]{background:#fff;color:#000;border-color:#fff}
 #mbr input,#mbr select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:40px;outline:none;color:#fff}
@@ -281,10 +285,12 @@ body.welcome.wl .stage{opacity:0}
   <nav class="mlist" aria-label="Pages"><button type="button" class="mrow" id="mbrowse"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></i><b>Browse</b><span id="mbrowse-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="hist"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>History</b><span id="hist-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="crate"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><b>Crate</b><span id="crate-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="pls"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></i><b>Playlists</b><span id="pls-n"></span><em aria-hidden="true">&#8250;</em></button></nav>
   </section>
   <section id="mbr" hidden>
-  <h3>List</h3><div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button></div>
+  <h3>List</h3><div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button><button type="button" id="s-shop" data-src="shop" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 10v10h16V10M3 4h18l-1 6H4zM9 20v-5h6v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Shop</button></div>
+  <form class="shopf" id="shopf" hidden><input type="text" id="shopu" placeholder="Seller’s username or link" aria-label="Shop" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><button type="submit">Open</button></form>
+  <div class="shopn" id="shopn" hidden></div>
   <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Artist, title, label or track" aria-label="Search"><div class="qhint" id="qhint" aria-live="polite" hidden></div></div>
   <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
-  <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option></select></div>
+  <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option><option value="price">Price, low first</option></select></div>
   <div class="mpad"><button type="button" class="mclr" id="mclr" hidden>Clear search and filters</button></div>
   </section>
   </div>
@@ -379,7 +385,7 @@ let shown=-1;
 function caption(){
   const i=Math.max(0,Math.min(list.length-1,Math.round(pos)));if(i===shown)return;shown=i;
   const it=list[i];prefetch(i);
-  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?[it.label,it.year||''].filter(Boolean).join(' · '):'';
+  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
 }
 function tick(now){
   const dt=Math.min(.05,(now-last)/1000||.016);last=now;
@@ -428,8 +434,8 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 const pan=$('pan');
 function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
   const f=[$('fg').value,$('fs').value,$('fy').value].filter(Boolean),q=$('q').value.trim();
-  const so={artist:'by artist',title:'by title',year:'by year',added:'newest first'}[$('sort').value];
-  $('mbrowse-n').textContent=[which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
+  const so={artist:'by artist',title:'by title',year:'by year',added:'newest first',price:'by price'}[$('sort').value];
+  $('mbrowse-n').textContent=[which==='shop'?(shopU?'Shop: '+shopU:'Shop'):which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
   const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
   $('hist-n').textContent=today?n(today,'track','tracks')+' today':hist().length?'Nothing played today':'Nothing played yet';
   $('crate-n').textContent=n(crate().length,'record','records');
@@ -496,7 +502,8 @@ async function tracksFor(it){
   if(!r.ok)throw new Error('Discogs answered '+r.status+'.');fromRelease(it,await r.json());return it.tracks}
 /* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
 function fromRelease(it,j){
-  if(!it.img&&j.images&&j.images[0])it.img=j.images[0].uri;
+  /* a shop's list only has small thumbnails: the record's own page has the full cover */
+  if((!it.img||it.lid)&&j.images&&j.images[0])it.img=j.images[0].uri;
   if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;
   if(!it.tracks)it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
   keepTl(it,j)}
@@ -520,7 +527,7 @@ async function play(i,t){
   startTrack();
 }
 /* look up the centred record's tracks ahead of time so a tap can start at once */
-let pf;function prefetch(i){clearTimeout(pf);pf=setTimeout(()=>{const it=list[i];if(it&&!it.tracks&&it.id&&signedIn())tracksFor(it).catch(()=>{})},600)}
+let pf;function prefetch(i){clearTimeout(pf);pf=setTimeout(()=>{const it=list[i];if(it&&!it.tracks&&it.id&&signedIn())tracksFor(it).then(()=>{if(it.lid)els.forEach(e=>e.dataset.i='-1')}).catch(()=>{})},600)}
 /* pause always pauses whatever is sounding, even after swiping to another sleeve;
    the player's own state is trusted over our flag, since iPhone can drift from it */
 function toggle(){const i=Math.round(pos);
@@ -965,10 +972,12 @@ function open(i,back){const it=typeof i==='object'?i:list[i];if(!it)return;cardB
   const inf=document.createElement('div');inf.className='info';
   const h=document.createElement('h2');h.textContent=it.title;const hb=badges(it);h.appendChild(hb);const ar=document.createElement('div');ar.className='ar';ar.textContent=it.artist;
   const dl=document.createElement('dl');
-  [['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],['Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
+  [['Price',it.price?money(it.price):''],['Condition',it.cond?it.cond+(it.sleeve?' · sleeve '+it.sleeve:''):''],['Seller notes',it.note||''],['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],[it.lid?'Listed':'Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
   inf.append(h,ar,dl);
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
+  /* a shop's record: link to the listing itself, where it can be bought; Discogs asks for this credit next to their data */
+  if(it.lid){const a=document.createElement('a');a.href='https://www.discogs.com/sell/item/'+encodeURIComponent(it.lid)+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View listing · Data provided by Discogs';inf.appendChild(a)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
   cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};
   const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);
@@ -980,7 +989,7 @@ function close(){if(cardBack){const f=cardBack;cardBack=null;return f()}ov.class
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
 
 /* list */
-const recKey=it=>it.id||it.wid?'#'+(it.id||it.wid):it.title+'|'+it.artist;
+const recKey=it=>it.lid?'L'+it.lid:it.id||it.wid?'#'+(it.id||it.wid):it.title+'|'+it.artist;
 function idxOf(it){const i=list.indexOf(it);if(i>=0)return i;const k=recKey(it);return list.findIndex(x=>recKey(x)===k)}
 function rebuild(keep){
   document.body.classList.toggle('welcome',all===samples);
@@ -993,6 +1002,7 @@ function rebuild(keep){
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
   else if(s==='year')list.sort((a,b)=>(a.year||9999)-(b.year||9999));
+  else if(s==='price')list.sort((a,b)=>(a.price?a.price.value:1e9)-(b.price?b.price.value:1e9));
   else list.sort((a,b)=>b.added-a.added);
   /* a background refresh brings fresh copies of the same records, so find them by id, not by object;
      otherwise the carousel (and the playing record) would fall back to the first sleeve */
@@ -1014,7 +1024,7 @@ function keepTl(it,j){if(!it.id)return;
   tl[it.id]=(j.tracklist||[]).filter(t=>t.type_!=='heading'&&t.title).map(t=>t.title).join(' / ');
   try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}
   const q=$('q').value.trim();if(q&&!list.includes(it)&&all.includes(it))rebuild(true);else tlNote()}
-const tlTodo=()=>all===samples?[]:all.filter(it=>it.id&&!(it.id in tl));
+const tlTodo=()=>all===samples||which==='shop'?[]:all.filter(it=>it.id&&!(it.id in tl));
 function tlNote(){const h=$('qhint'),n=all.filter(it=>it.id).length,left=tlTodo().length;
   h.hidden=!(left&&signedIn()&&location.protocol!=='file:');
   if(!h.hidden)h.textContent='Track names ready for '+(n-left)+' of '+n+' records, the rest are on their way.'}
@@ -1052,40 +1062,77 @@ const norm=r=>{const b=r.basic_information||{};const ar=(b.artists||[]).map(a=>a
   label:((b.labels||[])[0]||{}).name||'',lb:(b.labels||[]).map(l=>l.name+' '+(l.catno||'')).join(' / '),genres:[...(b.genres||[]),...(b.styles||[])].slice(0,4).join(', '),g:b.genres||[],s:b.styles||[],
   img:/spacer\.gif/.test(b.cover_image||'')?'':(b.cover_image||''),added:Date.parse(r.date_added)||0,date:(r.date_added||'').slice(0,10)}};
 /* two lists: the collection and the wantlist, each cached on the device */
-const SRC={coll:{key:'rf-coll',noun:'records',path:'collection/folders/0/releases',field:'releases'},want:{key:'rf-want',noun:'wants',path:'wants',field:'wants'}};
-let which='coll',seq=0;try{if(localStorage.getItem('rf-src')==='want')which='want'}catch(e){}
-const cached=k=>{try{return JSON.parse(localStorage.getItem(SRC[k].key)||'null')}catch(e){return null}};
-function showSrc(){document.querySelectorAll('.src button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src===which))}
+const SRC={coll:{key:'rf-coll',noun:'records',path:'collection/folders/0/releases',field:'releases'},want:{key:'rf-want',noun:'wants',path:'wants',field:'wants'},
+  shop:{key:'rf-shop',noun:'records for sale',path:'inventory?status=For%20Sale&sort=listed&sort_order=desc',field:'listings'}};
+/* a shop: any Discogs seller's records for sale. Discogs shows other people's inventories up to page 100 (10,000 records),
+   and its terms say prices mustn't be shown more than 6 hours old, so a saved shop older than that loads again */
+const SHOPMAX=6*3600e3;
+let shopU='';try{shopU=localStorage.getItem('rf-shopu')||''}catch(e){}
+const money=p=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency}).format(p.value)}catch(e){return p.value+' '+p.currency}};
+/* "Very Good Plus (VG+)" → "VG+" */
+const short=c=>{const m=String(c||'').match(/\(([^)]+)\)\s*$/);return m?m[1]:String(c||'')};
+const normListing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) - (.*?)(?: \((.*)\))?$/)||[];
+  const artist=(r.artist||m[1]||'Unknown artist').replace(/\s\(\d+\)$/,''),posted=Date.parse(l.posted)||0;
+  return{id:r.id,lid:l.id,title:r.title||m[2]||'Untitled',artist,year:r.year||0,format:r.format||m[3]||'',label:r.label||'',lb:[r.label,r.catalog_number].filter(Boolean).join(' '),
+  genres:'',g:[],s:[],img:/spacer\.gif/.test(r.thumbnail||'')?'':(r.thumbnail||''),price:l.price?{value:+l.price.value,currency:l.price.currency}:null,cond:short(l.condition),sleeve:short(l.sleeve_condition),
+  note:l.comments||'',added:posted,date:(l.posted||'').slice(0,10)}};
+/* a shop can be typed as a username or pasted as a link to its Discogs page */
+const shopName=v=>{v=v.trim();const m=v.match(/discogs\.com\/(?:[a-z]{2}\/)?(?:seller|user)\/([^\/?#]+)/i);return decodeURIComponent(m?m[1]:v.replace(/^@/,''))};
+let which='coll',seq=0;try{const k=localStorage.getItem('rf-src');if(k==='want'||k==='shop'&&localStorage.getItem('rf-shopu'))which=k}catch(e){}
+const cached=k=>{try{if(k==='shop'){const m=JSON.parse(localStorage.getItem('rf-shopm')||'null');
+    if(!m||m.u!==shopU||Date.now()-m.t>SHOPMAX)return null}
+  return JSON.parse(localStorage.getItem(SRC[k].key)||'null')}catch(e){return null}};
+function shopUi(){const on=which==='shop';$('shopf').hidden=!on;$('shopu').value=shopU;
+  const n=$('shopn');n.hidden=!on||!shopU;if(n.hidden)return;let m=null;try{m=JSON.parse(localStorage.getItem('rf-shopm')||'null')}catch(e){}
+  if(m&&m.u!==shopU)m=null;
+  n.textContent='';const a=document.createElement('a');a.href='https://www.discogs.com/seller/'+encodeURIComponent(shopU)+'/profile#no_universal_links';a.target='_blank';a.rel='noopener';
+  a.textContent=shopU;n.append(a,(m&&m.loc?' · '+m.loc:'')+(m&&m.cut?' · showing the newest 10,000 of '+m.total.toLocaleString():'')+'. Data provided by Discogs. Sleeves uses the Discogs API and isn’t affiliated with or endorsed by Discogs.')}
+$('shopf').addEventListener('submit',e=>{e.preventDefault();const v=shopName($('shopu').value);if(!v)return;
+  shopU=v;try{localStorage.setItem('rf-shopu',v)}catch(e){}$('shopu').blur();$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');
+  const c=cached('shop');all=c&&c.length?c:[];rebuild();shopUi();loadUser($('user').value.trim(),!!c)});
+function showSrc(){document.querySelectorAll('.src button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.src===which));shopUi()}
 function setSrc(k){if(k===which)return;which=k;showSrc();try{localStorage.setItem('rf-src',k)}catch(e){}
   const c=cached(k),u=$('user').value.trim();
   all=c&&c.length?c:(k==='coll'?samples:[]);rebuild();tlCrawl();
+  if(k==='shop'){if(!shopU){status('Type a shop’s Discogs username to dig its records for sale.');$('shopu').focus();return}
+    status(c?c.length+' records for sale at '+shopU+'.':'Loading '+shopU+'…');if(signedIn()&&location.protocol!=='file:')loadUser(u,!!c);return}
   status(c?c.length+' '+SRC[k].noun+(u?' from '+u:'')+'.':(k==='want'?'Your wantlist':'Your collection')+' isn’t loaded yet.');
   if(u&&signedIn()&&location.protocol!=='file:')loadUser(u,true)}
 document.querySelectorAll('.src button').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 async function loadUser(u,quiet){
-  const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[];let page=1,pages=1;
-  if(!signedIn()){status('Tap Connect with Discogs to load your records.');return}
+  const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[],shop=k==='shop',who=shop?shopU:u;let page=1,pages=1,total=0,loc='';
+  if(!signedIn()){status(shop?'Connect with Discogs first, then open a shop.':'Tap Connect with Discogs to load your records.');return}
+  if(shop&&!who)return;
   const btn=$('load');if(!quiet){btn.disabled=true;btn.textContent='Loading…'}
   const wb=$('wconnect');wb.disabled=true;wb.textContent='Loading your records…';
   try{
-    do{status((quiet?'Refreshing… ':'Loading ')+'page '+page+' of '+pages);
-      if(my!==seq)return;
-      const res=await dget(`/users/${encodeURIComponent(u)}/${S.path}?per_page=100&page=${page}`);
+    /* a shop: check the name first, and say where it is and how much it sells */
+    if(shop){const r=await dget('/users/'+encodeURIComponent(who));
+      if(r.status===404)throw new Error('No Discogs seller called '+who+'.');
+      if(r.ok){const j=await r.json();total=j.num_for_sale||0;loc=j.location||'';
+        if(!total)throw new Error(who+' has nothing for sale on Discogs right now.')}
+      if(my!==seq)return;await new Promise(r=>setTimeout(r,1100))}
+    do{if(my!==seq)return;
+      status((quiet?'Refreshing… ':'Loading ')+(shop?who+', ':'')+'page '+page+' of '+pages);
+      const res=await dget(`/users/${encodeURIComponent(who)}/${S.path}${S.path.includes('?')?'&':'?'}per_page=100&page=${page}`);
       if(res.status===429){status('Discogs asked to slow down, waiting a minute…');await new Promise(r=>setTimeout(r,61000));continue}
       if(res.status===401||res.status===403)throw new Error(dc?'Discogs refused the sign-in. Sign out and connect again.':'Discogs refused the token.');
-      if(res.status===404)throw new Error('No Discogs user called '+u+'.');
+      if(res.status===404)throw new Error('No Discogs user called '+who+'.');
+      if(shop&&res.status===403&&page>1)break;
       if(!res.ok)throw new Error('Discogs answered '+res.status+'.');
-      const j=await res.json();pages=j.pagination?.pages||1;(j[S.field]||[]).forEach(r=>out.push(norm(r)));
+      const j=await res.json();pages=j.pagination?.pages||1;if(shop){total=j.pagination?.items||total;pages=Math.min(pages,100)}
+      (j[S.field]||[]).forEach(r=>out.push(shop?normListing(r):norm(r)));
       page++;if(page<=pages)await new Promise(r=>setTimeout(r,1100));
     }while(page<=pages);
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
     if(my!==seq)return;
-    all=out;rebuild(!!quiet);status(out.length+' '+S.noun+' from '+u+'.');tlCrawl();
+    all=out;rebuild(!!quiet);status(shop?out.length.toLocaleString()+' records for sale at '+who+'.':out.length+' '+S.noun+' from '+u+'.');tlCrawl();
     if(!quiet){menuClose()}
+    if(shop){try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
     showAcct();
-  }catch(e){status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
+  }catch(e){if(my===seq)status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
   finally{if(my===seq){btn.disabled=false;btn.textContent='Load from Discogs';wb.disabled=false;wb.textContent='Connect with Discogs'}}
 }
 /* once the token is remembered, the login fields hide behind a small account line */
@@ -1093,14 +1140,16 @@ function showAcct(){let t=null,u='';try{t=localStorage.getItem('rf-token');u=loc
   const on=!!((t||dc)&&u);$('acct').hidden=!on;$('login').hidden=on;$('who').textContent=u}
 $('connect').onclick=()=>{try{localStorage.setItem('rf-keep',$('keep').checked?'1':'0')}catch(e){}location.href=HELPER+'/login'};
 $('wconnect').onclick=()=>{$('keep').checked=$('wkeep').checked;$('connect').onclick()};
-$('refresh').onclick=()=>{const u=$('user').value.trim();if(u)loadUser(u);sync()};
+$('refresh').onclick=()=>{const u=$('user').value.trim();if(u||which==='shop')loadUser(u);sync()};
 $('signout').onclick=()=>{dc='';try{localStorage.removeItem('rf-token');localStorage.removeItem('rf-dc');sessionStorage.removeItem('rf-dc')}catch(e){}$('token').value='';$('keep').checked=true;showAcct();syncNote('');status('Signed out. Your saved records stay on this device.')};
 $('lf').addEventListener('submit',e=>{e.preventDefault();const u=$('user').value.trim();if(u)loadUser(u)});
 
 /* start */
 let snap=[];try{snap=JSON.parse($('snapshot').textContent)}catch(e){}
+/* a shop needs a sign-in to load; signed out, start on the collection (or the welcome sleeves) */
+try{if(which==='shop'&&!dc&&!localStorage.getItem('rf-token'))which='coll'}catch(e){}
 showSrc();const saved=cached(which);
-if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' '+SRC[which].noun+' (saved).')}else all=which==='want'?[]:samples;
+if(snap.length){all=snap;status(snap.length+' records.')}else if(saved&&saved.length){all=saved;status(saved.length+' '+SRC[which].noun+' (saved).')}else all=which==='coll'?samples:[];
 let autoU='';try{const u=localStorage.getItem('rf-user'),t=localStorage.getItem('rf-token');if(u)$('user').value=u;if(t){$('token').value=t;$('keep').checked=true;autoU=u}else if(dc&&u)autoU=u}catch(e){}
 /* coming back from Connect with Discogs: the helper puts the result in the URL fragment */
 let back='';{const h=new URLSearchParams(location.hash.slice(1));
@@ -1110,7 +1159,7 @@ let back='';{const h=new URLSearchParams(location.hash.slice(1));
       $('token').value='';back=u}
     else{setTimeout(()=>status(h.get('dc_error')||'Sign-in didn’t finish.'),0)}}}
 showAcct();size();rebuild();tlCrawl();if(welcome()){pos=target=firstAt();idle=performance.now();welcomeCovers()}requestAnimationFrame(tick);stage.focus();
-if(back&&!snap.length)loadUser(back);else if(autoU&&location.protocol!=='file:'&&!snap.length)loadUser(autoU,true);
+if(back&&!snap.length)loadUser(back);else if(which==='shop'?shopU&&signedIn()&&!saved:autoU)if(location.protocol!=='file:'&&!snap.length)loadUser(autoU,which!=='shop');
 sync();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
