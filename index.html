@@ -443,7 +443,7 @@ let shown=-1;
 function caption(){
   const i=Math.max(0,Math.min(list.length-1,Math.round(pos)));if(i===shown)return;shown=i;
   const it=list[i];prefetch(i);if(it)atSave({k:recKey(it)});
-  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.au===0?'no audio':it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
+  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
 }
 function tick(now){
   const dt=Math.min(.05,(now-last)/1000||.016);last=now;
