@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,7 +19,9 @@
    LAYOUT: covers fill the screen, two-line caption, hairline scrubber; everything else hides behind one small menu. */
 :root{color-scheme:dark;--ink:#fff;--dim:#8e8e93;--panel:#161618;--line:#2a2a2d}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation}
+/* no page zoom: double tap and pinch are the app's own gestures */
+*{touch-action:manipulation}
 body{margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(10px + env(safe-area-inset-bottom)) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent;background:#000;color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;overflow:hidden;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
 button,input,select{font:inherit;color:inherit}
 .stage{position:relative;flex:1;min-height:220px;perspective:900px;perspective-origin:50% 45%;overflow:hidden;cursor:grab;touch-action:pan-y;outline:none}
@@ -531,6 +533,10 @@ setInterval(()=>{if(!player||!ready||!player.getCurrentTime)return;
   const ran=st===1?(now-w.at)/1000:0,d=t-(w.t+ran);
   /* back: a jump of about 10 s, or one that lands at the very start from a few seconds in, goes to the previous track */
   if(d>7&&d<13)next();else if((d<-7&&d>-13)||(t<1&&w.t+ran>=2&&d<-1.5))prev(true)},400);
+/* iPad and iPhone Safari still zoom on a pinch even when the page asks them not to (touch-action already stops the
+   double-tap zoom), so pinches never zoom the page */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 /* leaving and coming back: note what was sounding when we left. On return, if iPhone stopped it
    (still near where we left it, or the next track never started), play on without a tap.
    A pause well after leaving (from the lock screen, say) is respected. */
