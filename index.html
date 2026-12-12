@@ -548,6 +548,9 @@ const sil=(()=>{const n=8000*60,b=new Uint8Array(44+n),d=new DataView(b.buffer),
 let silOff=false,silAt=0;
 function hold(){clearTimeout(silT);if(silOff)return;silAt=Date.now();
   /* iOS gives the controls to the sound that started last: start it again after YouTube's, even if it was running */
+  /* but never while the app is in the background or locked: there iOS won't let a page start a sound again, so pausing
+     it would leave the page silent in iOS's eyes and iPhone then stops YouTube's player too */
+  if(document.hidden){if(sil.paused)sil.play().catch(()=>{});return}
   if(!sil.paused)sil.pause();sil.play().catch(()=>{})}
 /* on pause the silent sound keeps going for a while: with the screen locked, iOS only lets a page start sound again
    (YouTube's player, on play from the AirPods or lock screen) while that page is still sounding. After 15 minutes
