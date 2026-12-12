@@ -672,6 +672,8 @@ const sameRec=(a,b)=>a.id?a.id===b.id:a.title===b.title&&a.artist===b.artist;
 const inCrate=it=>crate().some(c=>sameRec(c,{id:it.id||it.wid||0,title:it.title,artist:it.artist}));
 function toggleCrate(it){const r={id:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',label:it.label||'',year:it.year||0,url:it.url||'',t:Date.now()};
   if(it.tracks)r.tracks=it.tracks.map(t=>t.title);
+  /* from a shop: remember where it's for sale, for how much and in what state (a list to take to the shop) */
+  if(it.lid&&which==='shop'){r.shop=shopU;r.lid=it.lid;if(it.price)r.price=it.price;if(it.cond)r.cond=it.cond}
   const c=crate(),i=c.findIndex(x=>sameRec(x,r));if(i>=0){uncrate(c[i]);c.splice(i,1)}else c.push(r);saveCrate(c);
   if(i<0&&!r.tracks)fillTracks();return i<0}
 /* the export lists each record's tracks; look up any the crate doesn't have yet, quietly, in the background */
@@ -686,6 +688,7 @@ function crateText(){const cr=crate().sort((a,b)=>a.t-b.t);
   return'Crate \u2013 exported '+dmy(Date.now())+'\n\n'+cr.map((p,i)=>{
     const meta=[p.label,p.year||''].filter(Boolean).join(', ');
     return[(i+1)+'. '+p.artist+' \u2013 '+p.title+(meta?' ('+meta+')':''),
+      ...(p.shop?['   At '+p.shop+[p.price?money(p.price):'',p.cond].filter(Boolean).map(x=>', '+x).join('')+': https://www.discogs.com/sell/item/'+p.lid]:[]),
       ...(p.tracks&&p.tracks.length?['   Tracks: '+p.tracks.join(' / ')]:[]),
       ...(p.id?['   '+(/^https:\/\/www\.discogs\.com\//.test(p.url||'')?p.url:'https://www.discogs.com/release/'+p.id)]:[])].join('\n')}).join('\n\n')}
 async function exportCrate(b){const text=crateText();
@@ -712,8 +715,9 @@ function showHist(which){if(which)tab=which;cardBack=null;
     cr.forEach(p=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
       const d=new Date(p.t);
       r.append(thumb(p),withBdg(p.title,{id:p.id,title:p.title,artist:p.artist}),el('time','',dmy(p.t)),el('div','a',p.artist));
-      const meta=[p.label,p.year||''].filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
+      const meta=(p.shop?['At '+p.shop,p.price?money(p.price):'',p.cond]:[p.label,p.year||'']).filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
       const act=el('div','act');
+      if(p.lid){const a=el('a','','Listing');a.href='https://www.discogs.com/sell/item/'+encodeURIComponent(p.lid)+'#no_universal_links';a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
       if(p.id){const a=el('a','','Discogs');a.href=discogsUrl(p);a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
       const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=e=>{e.stopPropagation();uncrate(p);saveCrate(crate().filter(x=>!sameRec(x,p)));showHist()};act.appendChild(rm);
       r.appendChild(act);
@@ -753,7 +757,13 @@ function jumpTo(p,t){close();
   if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild(true);i=list.findIndex(m)}
   /* not in this list at all: it may be in the other one (Collection / Wantlist) */
   if(i<0){const o=which==='coll'?'want':'coll',c=cached(o);if(c&&c.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');setSrc(o);i=list.findIndex(m)}}
-  if(i>=0){target=i;play(i,t||0)}else np('That record isn’t in your collection or wantlist.')}
+  /* saved from a shop: open that shop and find it there once it has loaded */
+  if(i<0&&p.shop&&!p.tried){p.tried=true;pendJump=p;
+    if(p.shop!==shopU){shopU=p.shop;try{localStorage.setItem('rf-shopu',shopU)}catch(e){}if(which==='shop'){openShop(p.shop);np('Opening '+p.shop+'…');return}}
+    if(which!=='shop'){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');setSrc('shop')}
+    i=list.findIndex(m);if(i<0){np('Opening '+p.shop+'…');return}pendJump=null}
+  if(i>=0){target=i;play(i,t||0)}else np(p.shop?'That record isn’t for sale at '+p.shop+' any more.':'That record isn’t in your collection or wantlist.')}
+let pendJump=null;
 $('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
 /* small marks next to a record's name: in the Crate (box) and in a playlist (notes) */
 const ICR='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
@@ -1176,7 +1186,7 @@ async function loadUser(u,quiet){
     if(my!==seq)return;
     all=out;rebuild(!!quiet);status(shop?out.length.toLocaleString()+' records for sale at '+who+'.':out.length+' '+S.noun+' from '+u+'.');tlCrawl();
     if(!quiet){menuClose()}
-    if(shop){addRecent(who);try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
+    if(shop){if(pendJump){const q=pendJump;pendJump=null;setTimeout(()=>jumpTo(q),0)}addRecent(who);try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
     showAcct();
