@@ -1161,7 +1161,7 @@ function setSrc(k){if(k===which)return;which=k;showSrc();try{localStorage.setIte
   if(u&&signedIn()&&location.protocol!=='file:')loadUser(u,true)}
 document.querySelectorAll('.src button').forEach(b=>b.onclick=()=>setSrc(b.dataset.src));
 async function loadUser(u,quiet){
-  const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[],shop=k==='shop',who=shop?shopU:u;let page=1,pages=1,total=0,loc='';
+  const k=which,S=SRC[k],my=++seq,tok=$('token').value.trim(),out=[],shop=k==='shop',who=shop?shopU:u;let page=1,pages=1,total=0,loc='',plain=false;
   if(!signedIn()){status(shop?'Connect with Discogs first, then open a shop.':'Tap Connect with Discogs to load your records.');return}
   if(shop&&!who)return;
   const btn=$('load');if(!quiet){btn.disabled=true;btn.textContent='Loading…'}
@@ -1172,18 +1172,24 @@ async function loadUser(u,quiet){
       if(r.status===404)throw new Error('Discogs has no seller called “'+who+'”. Use the name in their shop link: discogs.com/seller/NAME.');
       if(r.status===401||r.status===403)throw new Error('Discogs refused the sign-in. Sign out and connect again.');
       if(r.status===429)throw new Error('Discogs asked to slow down. Try again in a minute.');
-      if(!r.ok)throw new Error('Discogs answered '+r.status+' for '+who+'.');
+      if(!r.ok){let why='';try{why=(await r.json()).message||''}catch(e){}throw new Error('Discogs answered '+r.status+' for '+who+(why?': '+why:'')+'.')}
       {const j=await r.json();total=j.num_for_sale||0;loc=j.location||'';
         if(!total)throw new Error(who+' has nothing for sale on Discogs right now.')}
       if(my!==seq)return;await new Promise(r=>setTimeout(r,1100))}
     do{if(my!==seq)return;
       status((quiet?'Refreshing… ':'Loading ')+(shop?who+', ':'')+'page '+page+' of '+pages);
-      const res=await dget(`/users/${encodeURIComponent(who)}/${S.path}${S.path.includes('?')?'&':'?'}per_page=100&page=${page}`);
+      /* a shop is asked newest-listed first; if Discogs won't take that order for someone else's inventory,
+         it's asked again plainly (its own order) */
+      const path=shop&&plain?'inventory':S.path;
+      const res=await dget(`/users/${encodeURIComponent(who)}/${path}${path.includes('?')?'&':'?'}per_page=100&page=${page}`);
       if(res.status===429){status('Discogs asked to slow down, waiting a minute…');await new Promise(r=>setTimeout(r,61000));continue}
+      if(shop&&!res.ok){
+        if(page>1&&res.status===403)break;/* past page 100 of someone else's shop */
+        if(page===1&&!plain&&res.status!==401&&res.status!==404){plain=true;await new Promise(r=>setTimeout(r,1100));continue}
+        let why='';try{why=(await res.json()).message||''}catch(e){}
+        throw new Error('Discogs didn’t send '+who+'’s records for sale ('+res.status+(why?': '+why:'')+').')}
       if(res.status===401||res.status===403)throw new Error(dc?'Discogs refused the sign-in. Sign out and connect again.':'Discogs refused the token.');
       if(res.status===404)throw new Error('No Discogs user called '+who+'.');
-      if(shop&&res.status===403&&page>1)break;
-      if(shop&&res.status===403)throw new Error('Discogs won’t show '+who+'’s records for sale (403).');
       if(!res.ok)throw new Error('Discogs answered '+res.status+'.');
       const j=await res.json();pages=j.pagination?.pages||1;if(shop){total=j.pagination?.items||total;pages=Math.min(pages,100)}
       (j[S.field]||[]).forEach(r=>out.push(shop?normListing(r):norm(r)));
