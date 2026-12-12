@@ -386,7 +386,16 @@ for(let i=0;i<POOL;i++){const d=document.createElement('div');d.className='cv';c
   d.appendChild(im);d.dataset.i='-1';stage.appendChild(d);els.push(d);
 }
 /* a tap on a cover: play it, or open details if it is already playing */
-function tapCover(i){if(i<0)return;if(welcome()){target=i;idle=performance.now();return}if(i!==playIdx){target=i;play(i,0)}else if(i===Math.round(pos))open(i);else target=i}
+/* where each list was left: rf-at {list: {k centred record, pk record playing, ti its track, tr track name}} */
+const atList=()=>which==='shop'?'shop:'+String(shopU||'').toLowerCase():which;
+const atGet=()=>(jget('rf-at',{})||{})[atList()]||null;
+function atPut(o){if(all===samples)return;const m=jget('rf-at',{}),k=atList();m[k]=Object.assign(m[k]||{},o);
+  const ks=Object.keys(m);if(ks.length>20)delete m[ks[0]];jset('rf-at',m)}
+/* the centred record is saved once the carousel rests a moment; the playing track at once */
+let atT=0;function atSave(o){if(o.pk)return atPut(o);clearTimeout(atT);atT=setTimeout(()=>atPut(o),800)}
+/* the track to start from when play is tapped on the record that was playing when the app was closed */
+let resumeT=null;const resumeAt=i=>{const r=resumeT;resumeT=null;return r&&list[i]&&recKey(list[i])===r.k?r.ti:0};
+function tapCover(i){if(i<0)return;if(welcome()){target=i;idle=performance.now();return}if(i!==playIdx){target=i;play(i,resumeAt(i))}else if(i===Math.round(pos))open(i);else target=i}
 
 function size(){cw=Math.round(Math.max(120,Math.min(stage.clientHeight*.58,stage.clientWidth*(stage.clientWidth<600?.52:.34),360)));stage.style.setProperty('--cw',cw+'px')}
 const sizeObs=new ResizeObserver(size);sizeObs.observe(stage);
@@ -409,7 +418,7 @@ function layout(){
 let shown=-1;
 function caption(){
   const i=Math.max(0,Math.min(list.length-1,Math.round(pos)));if(i===shown)return;shown=i;
-  const it=list[i];prefetch(i);
+  const it=list[i];prefetch(i);if(it)atSave({k:recKey(it)});
   const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.au===0?'no audio':it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
 }
 function tick(now){
@@ -596,7 +605,7 @@ let relT=0;function keepRel(id,u,tr,s,g){if(!id)return;const k='r'+id;delete rel
   if(!relT)relT=setTimeout(()=>{relT=0;try{localStorage.setItem(RELKEY,JSON.stringify(relC))}catch(e){}},2000)}
 function fromRel(it){const c=relC['r'+it.id];if(!c)return it;
   if(c[0])it.img=it.big=c[0];it.tracks=c[1].map(([id,title])=>({id,title}));it.au=it.tracks.length?1:0;if(c[2].length)it.s=c[2];if(c[3]&&c[3].length){it.g=c[3];it.genres=[...it.g,...it.s].slice(0,4).join(', ')}return it}
-function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],...shopOf(it),n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);loadAt=Date.now();player.loadVideoById(tracks[ti].id);setPlaying(true)}
+function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],...shopOf(it),n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);loadAt=Date.now();player.loadVideoById(tracks[ti].id);setPlaying(true);atSave({pk:recKey(it),ti,tr:tracks[ti].title||''})}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly. Open it through localhost (see the ⋯ menu).');return}
@@ -631,7 +640,7 @@ let pfAt=0,pf,pfLast=0,pfDir=1;function prefetch(i){clearTimeout(pf);
 function toggle(){const i=Math.round(pos);
   const st=player&&ready&&player.getPlayerState?player.getPlayerState():-1;
   if(playIdx>=0&&(st===1||st===3||playing)){player&&ready&&player.pauseVideo();setPlaying(false);return}
-  if(player&&ready&&(playIdx===i&&playIdx>=0||queue&&playIdx<0&&cur)){player.playVideo();setPlaying(true)}else play(i,0)}
+  if(player&&ready&&(playIdx===i&&playIdx>=0||queue&&playIdx<0&&cur)){player.playVideo();setPlaying(true)}else play(i,resumeAt(i))}
 /* tapping the now-playing line brings back the sleeve that is playing */
 $('np').onclick=()=>{if(playIdx>=0&&list[playIdx])target=playIdx};
 /* skip moves through the playing record's tracks first, then on to the next record.
@@ -1186,7 +1195,11 @@ function rebuild(keep){
   /* a background refresh brings fresh copies of the same records, so find them by id, not by object;
      otherwise the carousel (and the playing record) would fall back to the first sleeve */
   let i=keep&&cur?idxOf(cur):-1;
-  /* a signed-in list opens on a random record, so it doesn't always start on the same sleeve */
+  /* a list opens where it was left (the record playing, else the one in the centre), even after the app was closed;
+     the first time, on a random record so it doesn't always start on the same sleeve */
+  if(i<0&&!keep&&all!==samples){const a=atGet();resumeT=null;
+    if(a){const k=a.pk||a.k;i=list.findIndex(x=>recKey(x)===k);
+      if(i>=0&&a.pk&&i!==playIdx){resumeT={k:a.pk,ti:a.ti||0};if(!playing&&a.tr)np('Tap ▶ to carry on: '+a.tr)}}}
   if(i<0)i=!keep&&all!==samples&&list.length?Math.floor(Math.random()*list.length):0;
   pos=target=i;vel=0;shown=-1;els.forEach(e=>e.dataset.i='-1');
   if(playIdx>=0)playIdx=pl?idxOf(pl):-1;
