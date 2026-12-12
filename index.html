@@ -131,7 +131,7 @@ body.welcome.wl .stage{opacity:0}
 /* listening history */
 .hcard{width:100%;max-width:480px;max-height:100%;display:flex;flex-direction:column;background:#0c0c0d;border:1px solid var(--line);border-radius:14px;overflow:hidden;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
 .hcard header{display:flex;align-items:center;padding:14px 8px 10px 18px;border-bottom:1px solid var(--line)}
-.hcard .seg{flex:1;display:flex;gap:2px;min-width:0}
+.hcard .seg{flex:1;display:flex;gap:0;min-width:0}
 .hcard .seg button{height:34px;padding:0 clamp(7px,2vw,12px);flex:none;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
 .hcard .seg button[aria-selected=true]{background:#fff;color:#000}
 .hrec .m{color:#636366;font-size:12px}
@@ -213,6 +213,11 @@ body.welcome.wl .stage{opacity:0}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;height:30px;padding:0 12px;border-radius:15px;border:1px solid var(--line);background:transparent;color:var(--dim);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
 .chips button[aria-pressed=true]{background:#fff;border-color:#fff;color:#000}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px 1px 0;vertical-align:middle;flex:none;box-sizing:border-box}
+.dot.own{background:#34c759}.dot.want{background:#ffcc00}.dot.miss{border:1.5px solid #8e8e93}
+.chips.st button{display:inline-flex;align-items:center;gap:0}.chips.st svg{margin-right:5px}
+.chips.st small{margin-left:5px;opacity:.6;font-size:12px}
+.trk .dug{font-size:12px;color:#8e8e93}.trk .dug svg{vertical-align:-1px}
 .chips .clr{width:30px;padding:0;font-size:18px;line-height:1;color:var(--dim)}
 .trk{display:grid;grid-template-columns:48px minmax(0,1fr) 36px;gap:12px;align-items:center;padding:8px 8px 8px 18px;cursor:pointer}
 .trk:hover{background:#ffffff0a}
@@ -536,7 +541,7 @@ let relT=0;function keepRel(id,u,tr,s){if(!id)return;const k='r'+id;delete relC[
   if(!relT)relT=setTimeout(()=>{relT=0;try{localStorage.setItem(RELKEY,JSON.stringify(relC))}catch(e){}},2000)}
 function fromRel(it){const c=relC['r'+it.id];if(!c)return it;
   if(c[0])it.img=it.big=c[0];it.tracks=c[1].map(([id,title])=>({id,title}));it.au=it.tracks.length?1:0;if(c[2].length)it.s=c[2];return it}
-function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
+function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],...shopOf(it),n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
   if(location.protocol==='file:'){np('YouTube won’t play from a file opened directly. Open it through localhost (see the ⋯ menu).');return}
@@ -874,6 +879,17 @@ async function fillStyles(){if(sFill||!signedIn()||location.protocol==='file:')r
       await new Promise(r=>setTimeout(r,1100))}}finally{sFill=false}}
 /* which styles are ticked in each playlist (kept while the app is open) */
 const plFilt=new Map();
+/* where a playlist track stands: own (in the Collection, wins), want (on the Wantlist), or miss (neither).
+   A track added while digging a shop also keeps that shop, its price and listing, whatever its colour */
+const shopOf=it=>it.lid&&shopU?{shop:shopU,lid:it.lid,price:it.price||null}:{};
+let ownIds=null,ownT=0;
+function haveSets(){if(!ownIds||Date.now()-ownT>2000){const ids=a=>new Set((a||[]).flatMap(x=>[x.id,x.wid]).filter(Boolean)),tk=a=>new Set((a||[]).map(x=>fold(x.title+'|'+x.artist)));
+  const c=cached('coll'),w=cached('want');ownIds={c:ids(c),w:ids(w),ct:tk(c),wt:tk(w)};ownT=Date.now()}return ownIds}
+function stOf(e){const h=haveSets(),t=fold(e.title+'|'+e.artist);
+  return(e.rid?h.c.has(e.rid):h.ct.has(t))?'own':(e.rid?h.w.has(e.rid):h.wt.has(t))?'want':'miss'}
+const ST={all:['All'],own:['Owned','In your Collection'],want:['Wanted','On your Wantlist'],miss:['Missing','Not in your Collection or Wantlist'],shop:['In a shop','Added while digging a shop']};
+const plSt=new Map();
+const shopSvg='<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M4 10v10h16V10M3 4h18l-1 6H4zM9 20v-5h6v5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
 /* draw the playlist again where it was scrolled to */
 function redraw(){const s=$('card').querySelector('.hl')?.scrollTop||0;showHist('pl');const h=$('card').querySelector('.hl');if(h)h.scrollTop=s}
 const SI={play:'<path d="M8 5v14l11-7z" fill="currentColor"/>',
@@ -968,28 +984,39 @@ function showPl(box,c){
   /* the style filter: tick one or more; a track shows only when its record has every ticked style on Discogs */
   const on=plFilt.get(p.id)||new Set(),all_=new Set(p.items.flatMap(stylesOf));
   [...on].forEach(s=>{if(!all_.has(s))on.delete(s)});plFilt.set(p.id,on);
-  const shown=on.size?p.items.filter(e=>{const st=stylesOf(e);return[...on].every(s=>st.includes(s))}):p.items;
+  /* owned / wanted / missing / in a shop: one at a time, together with the styles */
+  let sf=plSt.get(p.id)||'all';const inSf=e=>sf==='all'||(sf==='shop'?!!e.shop:stOf(e)===sf);
+  const byStyle=on.size?p.items.filter(e=>{const st=stylesOf(e);return[...on].every(s=>st.includes(s))}):p.items;
+  const sc={all:byStyle.length,own:0,want:0,miss:0,shop:0};byStyle.forEach(e=>{sc[stOf(e)]++;if(e.shop)sc.shop++});
+  if(sf!=='all'&&!sc[sf]){sf='all';plSt.delete(p.id)}
+  const shown=byStyle.filter(inSf);
   /* only styles that the tracks still shown have, so every chip narrows the list instead of emptying it */
   const cnt=new Map();shown.forEach(e=>new Set(stylesOf(e)).forEach(s=>cnt.set(s,(cnt.get(s)||0)+1)));
-  const sub={name:p.name+(on.size?' ('+[...on].join(', ')+')':''),items:shown};
+  const sub={name:p.name+(on.size||sf!=='all'?' ('+[...(sf!=='all'?[ST[sf][0]]:[]),...on].join(', ')+')':''),items:shown};
   const bar=el('div','plbar');
   if(shown.length){const pb=el('button','pp','Play');pb.onclick=()=>playList(sub,0,true);
     const sh=el('button','pp alt','Shuffle');
     sh.onclick=()=>{const a=shown.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}playList({name:sub.name,items:a},0,true)};bar.append(pb,sh)}
   const more=el('button','more','⋯');more.setAttribute('aria-label','Playlist options');more.onclick=()=>plMenu(p);bar.appendChild(more);
   side.append(nm,meta,bar);
+  if(p.items.length){const ch=el('div','chips st');ch.setAttribute('role','group');ch.setAttribute('aria-label','Filter by what you have');
+    ['all','own','want','miss','shop'].forEach(k=>{if(k!=='all'&&!sc[k])return;const b=el('button');b.setAttribute('aria-pressed',sf===k);b.title=ST[k][1]||'';
+      if(k==='shop')b.insertAdjacentHTML('beforeend',shopSvg);else if(k!=='all')b.appendChild(el('i','dot '+k));
+      b.append(ST[k][0]+' ',el('small','',String(sc[k])));b.onclick=()=>{k==='all'||sf===k?plSt.delete(p.id):plSt.set(p.id,k);redraw()};ch.appendChild(b)});
+    box.appendChild(ch)}
   if(cnt.size){const ch=el('div','chips');ch.setAttribute('role','group');ch.setAttribute('aria-label','Filter by style');
     if(on.size){const cl=el('button','clr','×');cl.setAttribute('aria-label','Clear styles');cl.onclick=()=>{on.clear();redraw()};ch.appendChild(cl)}
     [...cnt].sort((a,b)=>(on.has(b[0])-on.has(a[0]))||b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([s])=>{const b=el('button','',s);b.setAttribute('aria-pressed',on.has(s));
       b.onclick=()=>{on.has(s)?on.delete(s):on.add(s);redraw()};ch.appendChild(b)});
     box.appendChild(ch)}
   if(!p.items.length)box.appendChild(el('div','empty','Empty. While a record plays, tap + next to the track name to add it here.'));
-  else if(!shown.length)box.appendChild(el('div','empty','No tracks with those styles.'));
-  else{const h3=el('h3','',on.size?'Tracks · '+[...on].join(', '):'Tracks');h3.appendChild(el('span','',plCount(shown.length)));box.appendChild(h3)}
+  else if(!shown.length)box.appendChild(el('div','empty','No tracks with those filters.'));
+  else{const h3=el('h3','',on.size||sf!=='all'?'Tracks · '+[...(sf!=='all'?[ST[sf][0]]:[]),...on].join(', '):'Tracks');h3.appendChild(el('span','',plCount(shown.length)));box.appendChild(h3)}
   const nowK=queue&&cur?plKey(cur):'';
   shown.forEach((e,j)=>{const k=p.items.indexOf(e),r=el('div','trk');r.setAttribute('role','button');r.tabIndex=0;
     if(nowK&&plKey(e)===nowK)r.classList.add('now');
-    const tx=el('div','tx');tx.append(el('b','',e.tr||'Track '+e.n),el('span','',e.artist+' · '+e.title));
+    const tx=el('div','tx'),ln=el('span'),st=stOf(e),d=el('i','dot '+st);d.title=ST[st][1];d.setAttribute('aria-label',ST[st][1]);ln.append(d,e.artist+' · '+e.title);tx.append(el('b','',e.tr||'Track '+e.n),ln);
+    if(e.shop){const sp=el('span','dug');sp.innerHTML=shopSvg;sp.append(' '+e.shop+(e.price?' · '+money(e.price):''));sp.title='Added while digging '+e.shop;tx.appendChild(sp)}
     const m=el('button','more','⋯');m.setAttribute('aria-label','More for '+(e.tr||'this track'));m.onclick=ev=>{ev.stopPropagation();trackMenu(p,e,k)};
     /* a tap plays the track; a tap on its sleeve, or on the track already playing, shows the record's card */
     const th=thumb(e);th.classList.add('info');th.onclick=ev=>{ev.stopPropagation();plInfo(e)};
@@ -1044,7 +1071,7 @@ function picker(rec,trs,sel){const c=$('card');
 /* + next to the playing track adds just that track */
 $('padd').onclick=()=>{if(!cur)return;const{v,tr,n,...rec}=cur;picker(rec,[{v,tr,n}],[0])};
 /* from a record's details: all its tracks, ticked; untick what you don't want */
-function pickFor(it){const rec={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[]};
+function pickFor(it){const rec={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],...shopOf(it)};
   const fill=picker(rec,null,[]);
   tracksFor(it).then(t=>fill(t.map((x,k)=>({v:x.id,tr:x.title||'',n:k+1})))).catch(e=>fill([],e.message==='notoken'?'Sign in to Discogs under \u22ef first.':'Couldn\u2019t load this record\u2019s tracks.'))}
 
