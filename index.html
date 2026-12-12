@@ -559,21 +559,24 @@ async function tracksFor(it){
 /* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
 function fromRelease(it,j){
   if(!it.img&&!it.lid&&j.images&&j.images[0])it.img=j.images[0].uri;
-  if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;
+  if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;if(!(it.g&&it.g.length)&&j.genres){it.g=j.genres;it.genres=[...it.g,...(it.s||[])].slice(0,4).join(', ')}
   if(!it.tracks){it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);if(it.lid)it.au=it.tracks.length?1:0}
   /* a shop's list only has small thumbnails: the record's own page has the full cover. It is swapped in once it has
      downloaded, so the sleeve never goes blank, and kept on this device so the next visit is sharp from the start */
-  if(it.lid){const u=j.images&&j.images[0]&&j.images[0].uri||'';if(u)sharpen(it,u);keepRel(it.id,u,it.tracks,it.s)}
+  if(it.lid){const u=j.images&&j.images[0]&&j.images[0].uri||'';if(u)sharpen(it,u);keepRel(it.id,u,it.tracks,it.s,it.g)}
   keepTl(it,j)}
+/* the record's page for a shop record that still lacks its genre (looked up before genres were kept) */
+async function relInfo(it){if(it.g&&it.g.length)return;if(!it.tracks)return tracksFor(it);
+  const r=await dget('/releases/'+it.id);if(!r.ok)throw new Error(r.status);fromRelease(it,await r.json())}
 function sharpen(it,u){if(it.big===u)return;const im=new Image();im.decoding='async';
   im.onload=()=>{it.img=it.big=u;els.forEach(e=>{if(list[+e.dataset.i]===it)e.firstChild.src=u})};im.src=u}
 /* shop records already looked up: full cover, tracks and styles, newest last, at most RELMAX */
 const RELKEY='rf-rel',RELMAX=1500;let relC={};try{relC=JSON.parse(localStorage.getItem(RELKEY)||'{}')||{}}catch(e){}
-let relT=0;function keepRel(id,u,tr,s){if(!id)return;const k='r'+id;delete relC[k];
-  relC[k]=[u,(tr||[]).map(t=>[t.id,t.title]),s||[]];const ks=Object.keys(relC);for(let n=ks.length-RELMAX;n>0;n--)delete relC[ks[n-1]];
+let relT=0;function keepRel(id,u,tr,s,g){if(!id)return;const k='r'+id;delete relC[k];
+  relC[k]=[u,(tr||[]).map(t=>[t.id,t.title]),s||[],g||[]];const ks=Object.keys(relC);for(let n=ks.length-RELMAX;n>0;n--)delete relC[ks[n-1]];
   if(!relT)relT=setTimeout(()=>{relT=0;try{localStorage.setItem(RELKEY,JSON.stringify(relC))}catch(e){}},2000)}
 function fromRel(it){const c=relC['r'+it.id];if(!c)return it;
-  if(c[0])it.img=it.big=c[0];it.tracks=c[1].map(([id,title])=>({id,title}));it.au=it.tracks.length?1:0;if(c[2].length)it.s=c[2];return it}
+  if(c[0])it.img=it.big=c[0];it.tracks=c[1].map(([id,title])=>({id,title}));it.au=it.tracks.length?1:0;if(c[2].length)it.s=c[2];if(c[3]&&c[3].length){it.g=c[3];it.genres=[...it.g,...it.s].slice(0,4).join(', ')}return it}
 function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],...shopOf(it),n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);loadAt=Date.now();player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
@@ -1118,8 +1121,13 @@ function open(i,back){const it=typeof i==='object'?i:list[i];if(!it)return;cardB
   const inf=document.createElement('div');inf.className='info';
   const h=document.createElement('h2');h.textContent=it.title;const hb=badges(it);h.appendChild(hb);const ar=document.createElement('div');ar.className='ar';ar.textContent=it.artist;
   const dl=document.createElement('dl');
-  [['Price',it.price?money(it.price):''],['Condition',it.cond?it.cond+(it.sleeve?' · sleeve '+it.sleeve:''):''],['Seller notes',it.note||''],['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.genres],[it.lid?'Listed':'Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
+  [['Price',it.price?money(it.price):''],['Condition',it.cond?it.cond+(it.sleeve?' · sleeve '+it.sleeve:''):''],['Seller notes',it.note||''],['Year',it.year||''],['Format',it.format],['Label',it.label],['Genre',it.g&&it.g.length?it.g.join(', '):it.genres],['Style',it.lid&&!(it.g&&it.g.length)?'':(it.s||[]).join(', ')],[it.lid?'Listed':'Added',it.date||''],['Notes',it.notes||'']].forEach(([k,v])=>{if(!v)return;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;dl.append(dt,dd)});
   inf.append(h,ar,dl);
+  /* a shop's list has no genre or style: they come from the record's own page, filled in here when it answers */
+  if(it.lid&&it.id&&!(it.g&&it.g.length)&&signedIn()){const dt=el('dt','','Genre'),dd=el('dd','','Loading…'),at=[...dl.children].find(e=>e.tagName==='DT'&&e.textContent==='Listed');at?at.before(dt,dd):dl.append(dt,dd);
+    relInfo(it).then(()=>{if(!dd.isConnected)return;const g=(it.g||[]).join(', '),st=(it.s||[]).join(', ');
+      if(g)dd.textContent=g;else{dt.remove();dd.remove()}
+      if(st){const t2=el('dt','','Style'),d2=el('dd','',st);dd.isConnected?dd.after(t2,d2):at?at.before(t2,d2):dl.append(t2,d2)}}).catch(()=>{if(dd.isConnected){dt.remove();dd.remove()}})}
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   /* a shop's record: link to the listing itself, where it can be bought; Discogs asks for this credit next to their data */
