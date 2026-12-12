@@ -540,7 +540,14 @@ async function play(i,t){
   startTrack();
 }
 /* look up the centred record's tracks ahead of time so a tap can start at once */
-let pf;function prefetch(i){clearTimeout(pf);pf=setTimeout(()=>{const it=list[i];if(it&&!it.tracks&&it.id&&signedIn())tracksFor(it).then(()=>{if(it.lid)els.forEach(e=>e.dataset.i='-1')}).catch(()=>{})},600)}
+/* the record in the middle gets its tracks ready once the carousel rests on it. In a shop (where the slow
+   background crawl is off) the 3 records on each side follow, one every 1.5 s, so the next taps play at once;
+   moving the carousel starts over from the new record */
+let pf;function prefetch(i){clearTimeout(pf);
+  const near=which==='shop'?[0,1,-1,2,-2,3,-3]:[0];let k=0;
+  const step=()=>{while(k<near.length){const it=list[i+near[k++]];
+      if(it&&!it.tracks&&it.id&&signedIn()){tracksFor(it).then(()=>{if(it.lid)els.forEach(e=>e.dataset.i='-1')}).catch(()=>{});pf=setTimeout(step,1500);return}}};
+  pf=setTimeout(step,600)}
 /* pause always pauses whatever is sounding, even after swiping to another sleeve;
    the player's own state is trusted over our flag, since iPhone can drift from it */
 function toggle(){const i=Math.round(pos);
