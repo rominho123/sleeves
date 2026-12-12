@@ -34,6 +34,7 @@ button,input,select{font:inherit;color:inherit}
 .bdg{flex:none;display:inline-flex;gap:4px;color:var(--dim);vertical-align:-1px}
 .bdg:empty{display:none}
 .bdg svg{display:block}
+.bdg .new{font-size:10px;font-weight:700;letter-spacing:.04em;color:#000;background:#fff;border-radius:3px;padding:1px 4px;line-height:1.3}
 .hrec b .bdg{margin-left:6px}
 .card h2 .bdg{margin-left:8px;vertical-align:1px}
 .cap .m{color:#636366;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -298,6 +299,7 @@ body.welcome.wl .stage{opacity:0}
   <div class="shopmsg" id="shopmsg" aria-live="polite" hidden></div>
   <div class="shops" id="shops" hidden></div>
   <div class="shopn" id="shopn" hidden></div>
+  <div class="mpad" id="fshw" hidden style="padding-top:8px"><select id="fsh" aria-label="Show"><option value="">All records for sale</option><option value="new">New since your last visit</option><option value="want">On your Wantlist</option></select></div>
   <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Artist, title, label or track" aria-label="Search"><div class="qhint" id="qhint" aria-live="polite" hidden></div></div>
   <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
   <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option><option value="price">Price, low first</option></select></div>
@@ -448,7 +450,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 /* the ⋯ menu: the account on top, then a row per page (Browse, History, Crate, Playlists) */
 const pan=$('pan');
 function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
-  const f=[$('fg').value,$('fs').value,$('fy').value].filter(Boolean),q=$('q').value.trim();
+  const f=[$('fg').value,$('fs').value,$('fy').value,which==='shop'?{new:'new',want:'on your Wantlist'}[$('fsh').value]:''].filter(Boolean),q=$('q').value.trim();
   const so={artist:'by artist',title:'by title',year:'by year',added:'newest first',price:'by price'}[$('sort').value];
   $('mbrowse-n').textContent=[which==='shop'?(shopU?'Shop: '+shopU:'Shop'):which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
   const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
@@ -466,7 +468,7 @@ function menuClose(){if(!pan.classList.contains('on'))return;pan.classList.remov
 $('menu').onclick=()=>pan.classList.contains('on')?menuClose():menuOpen();
 $('mx').onclick=menuClose;$('mback').onclick=()=>menuPage('home');$('mshow').onclick=menuClose;
 $('mbrowse').onclick=()=>menuPage('browse');
-$('mclr').onclick=()=>{$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild(true);menuSubs()};
+$('mclr').onclick=()=>{$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');rebuild(true);menuSubs()};
 /* a tap on the dark space around the menu closes it */
 pan.addEventListener('pointerdown',e=>{if(e.target===pan)menuClose()});
 
@@ -756,13 +758,13 @@ function showHist(which){if(which)tab=which;cardBack=null;
 function jumpTo(p,t){close();
   const m=it=>p.id?(it.id===p.id||it.wid===p.id):it.title===p.title&&it.artist===p.artist;
   let i=list.findIndex(m);
-  if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');rebuild(true);i=list.findIndex(m)}
+  if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');rebuild(true);i=list.findIndex(m)}
   /* not in this list at all: it may be in the other one (Collection / Wantlist) */
-  if(i<0){const o=which==='coll'?'want':'coll',c=cached(o);if(c&&c.some(m)){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');setSrc(o);i=list.findIndex(m)}}
+  if(i<0){const o=which==='coll'?'want':'coll',c=cached(o);if(c&&c.some(m)){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc(o);i=list.findIndex(m)}}
   /* saved from a shop: open that shop and find it there once it has loaded */
   if(i<0&&p.shop&&!p.tried){p.tried=true;pendJump=p;
     if(p.shop!==shopU){shopU=p.shop;try{localStorage.setItem('rf-shopu',shopU)}catch(e){}if(which==='shop'){openShop(p.shop);np('Opening '+p.shop+'…');return}}
-    if(which!=='shop'){$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');setSrc('shop')}
+    if(which!=='shop'){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc('shop')}
     i=list.findIndex(m);if(i<0){np('Opening '+p.shop+'…');return}pendJump=null}
   if(i>=0){target=i;play(i,t||0)}else np(p.shop?'That record isn’t for sale at '+p.shop+' any more.':'That record isn’t in your collection or wantlist.')}
 let pendJump=null;
@@ -771,7 +773,10 @@ $('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');
 const ICR='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   IPL='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 const inPl=it=>{const rid=it.id||it.wid||0;return pls().some(p=>p.items.some(e=>rid?e.rid===rid:e.title===it.title&&e.artist===it.artist))};
+const IWT='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="currentColor"/></svg>';
 function badges(it){const s=document.createElement('span');s.className='bdg';let h='',t=[];
+  if(it.fresh){h+='<i class="new">NEW</i>';t.push('New since your last visit')}
+  if(it.lid&&inWant(it)){h+=IWT;t.push('On your Wantlist')}
   if(inCrate(it)){h+=ICR;t.push('In your Crate')}if(inPl(it)){h+=IPL;t.push('In a playlist')}
   s.innerHTML=h;if(t.length){s.title=t.join(' \u00b7 ');s.setAttribute('role','img');s.setAttribute('aria-label',s.title)}return s}
 function withBdg(txt,it){const b=el('b','',txt);b.appendChild(badges(it));return b}
@@ -1033,9 +1038,9 @@ function rebuild(keep){
   document.body.classList.toggle('welcome',all===samples);
   const pl=list[playIdx];
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(target)];
-  fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value;
+  fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value,fsh=$('fsh').value;
   const qw=fold(q).split(/\s+/).filter(Boolean);
-  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy));
+  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy)&&(which!=='shop'||!fsh||(fsh==='new'?it.fresh:inWant(it))));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
@@ -1080,9 +1085,11 @@ async function tlStep(){
   tlBusy=false;tlCrawl(wait)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tlCrawl()});
 $('sort').onchange=()=>rebuild(true);
-['fg','fs','fy'].forEach(id=>$(id).onchange=()=>rebuild(true));
+['fg','fs','fy','fsh'].forEach(id=>$(id).onchange=()=>rebuild(true));
 /* genre, style and year menus list only what the current list holds; style follows the chosen genre */
 function fillFilters(){
+  $('fshw').hidden=which!=='shop';if(which==='shop'){const o=$('fsh').options,nn=all.filter(it=>it.fresh).length,nw=all.filter(inWant).length;
+    o[1].textContent='New since your last visit ('+nn+')';o[2].textContent='On your Wantlist ('+nw+')'}
   const set=(id,label,vals,num)=>{const el=$(id),v=el.value,u=[...new Set(vals)].filter(Boolean);
     u.sort(num?(a,b)=>b-a:(a,b)=>a.localeCompare(b));el.innerHTML='';
     [['',label],...u.map(x=>[String(x),String(x)])].forEach(([val,t])=>{const o=document.createElement('option');o.value=val;o.textContent=t;el.appendChild(o)});
@@ -1115,16 +1122,27 @@ const normListing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) 
   return{id:r.id,lid:l.id,title:r.title||m[2]||'Untitled',artist,year:r.year||0,format:r.format||m[3]||'',label:r.label||'',lb:[r.label,r.catalog_number].filter(Boolean).join(' '),
   genres:'',g:[],s:[],img:/spacer\.gif/.test(r.thumbnail||'')?'':(r.thumbnail||''),price:l.price?{value:+l.price.value,currency:l.price.currency}:null,cond:short(l.condition),sleeve:short(l.sleeve_condition),
   note:l.comments||'',added:posted,date:(l.posted||'').slice(0,10)}};
+/* new since your last visit: each shop remembers which listings it had. A load more than 3 hours after the
+   last one counts as a new visit; until then the marks stay measured against the visit before */
+function markNew(u,items){const key='rf-seen:'+u.toLowerCase(),now=Date.now(),lids=items.map(x=>x.lid);let v=null;
+  try{v=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+  v=!v?{t:now,lids,prev:null}:now-v.t>3*3600e3?{t:now,lids,prev:v.lids}:{t:v.t,lids,prev:v.prev};
+  const prev=v.prev&&new Set(v.prev);items.forEach(x=>{x.fresh=!!prev&&!prev.has(x.lid)});
+  try{localStorage.setItem(key,JSON.stringify(v));
+    /* only the recent shops keep their marks, so the device's storage doesn't fill up */
+    const keep=new Set([u,...recentShops()].map(x=>'rf-seen:'+x.toLowerCase()));
+    Object.keys(localStorage).filter(k=>k.startsWith('rf-seen:')&&!keep.has(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}}
 const listingUrl=it=>'https://www.discogs.com/sell/item/'+encodeURIComponent(it.lid)+'#no_universal_links';
 /* the Wantlist as Sleeves last loaded it (it isn't kept fresh by Discogs, so adds and removes here update it too) */
-const inWant=it=>!!it.id&&(cached('want')||[]).some(w=>w.id===it.id);
+let wantIds=null;const wants=()=>wantIds||(wantIds=new Set((cached('want')||[]).map(w=>w.id)));
+const inWant=it=>!!it.id&&wants().has(it.id);
 async function setWant(it,on){const u=$('user').value.trim();if(!u||!signedIn())throw new Error('Sign in first');
   const r=await dsend(on?'PUT':'DELETE','/users/'+encodeURIComponent(u)+'/wants/'+it.id);
   if(r.status===429)throw new Error('Discogs is busy, try again');
   if(!r.ok&&!(r.status===404&&!on))throw new Error('Discogs answered '+r.status);
   let w=cached('want')||[];w=w.filter(x=>x.id!==it.id);
   if(on){const{lid,price,cond,sleeve,note,...rec}=it;w.unshift({...rec,tracks:undefined,added:Date.now(),date:new Date().toISOString().slice(0,10)})}
-  try{localStorage.setItem('rf-want',JSON.stringify(w))}catch(e){}}
+  try{localStorage.setItem('rf-want',JSON.stringify(w))}catch(e){}wantIds=null}
 /* a shop can be typed as a username or pasted as a link to its Discogs page */
 const shopName=v=>{v=v.trim();const m=v.match(/discogs\.com\/(?:[a-z]{2}\/)?(?:seller|user)\/([^\/?#]+)/i);return decodeURIComponent(m?m[1]:v.replace(/^@/,''))};
 let which='coll',seq=0;try{const k=localStorage.getItem('rf-src');if(k==='want'||k==='shop'&&localStorage.getItem('rf-shopu'))which=k}catch(e){}
@@ -1140,7 +1158,7 @@ async function shareShop(b){const url=shopLink(shopU);
   if(navigator.share){try{await navigator.share({title:shopU+' on Sleeves',url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);b.textContent='Link copied \u2713'}catch(e){b.textContent='Couldn\u2019t copy'}
   setTimeout(()=>{b.textContent='Share link'},2000)}
-function openShop(v){shopU=v;try{localStorage.setItem('rf-shopu',v)}catch(e){}$('shopu').blur();$('q').value='';['fg','fs','fy'].forEach(id=>$(id).value='');
+function openShop(v){shopU=v;try{localStorage.setItem('rf-shopu',v)}catch(e){}$('shopu').blur();$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');
   const c=cached('shop');all=c&&c.length?c:[];rebuild();shopUi();loadUser($('user').value.trim(),!!c)}
 function shopUi(){const on=which==='shop';$('shopf').hidden=!on;$('shopu').value=shopU;
   const ch=$('shops'),rs=recentShops();ch.hidden=!on||!(rs.length||shopU);ch.textContent='';
@@ -1198,10 +1216,11 @@ async function loadUser(u,quiet){
     const old=new Map(all.map(x=>[x.id,x]));out.forEach(x=>{const o=old.get(x.id);if(o&&o.tracks)x.tracks=o.tracks});
     if(my!==seq)return;
     if(shop&&!out.length)throw new Error('Discogs sent no records for sale for '+who+'.');
+    if(shop)markNew(who,out);
     all=out;rebuild(!!quiet);status(shop?out.length.toLocaleString()+' records for sale at '+who+'.':out.length+' '+S.noun+' from '+u+'.');tlCrawl();
     if(!quiet){menuClose()}
     if(shop){if(pendJump){const q=pendJump;pendJump=null;setTimeout(()=>jumpTo(q),0)}addRecent(who);try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
-    try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));
+    try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));if(k==='want')wantIds=null;
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
     showAcct();
   }catch(e){if(my===seq)status(/fetch|network/i.test(e.message)?'Couldn’t reach Discogs. Check your connection.':e.message)}
