@@ -131,8 +131,8 @@ body.welcome.wl .stage{opacity:0}
 /* listening history */
 .hcard{width:100%;max-width:480px;max-height:100%;display:flex;flex-direction:column;background:#0c0c0d;border:1px solid var(--line);border-radius:14px;overflow:hidden;animation:rise .35s cubic-bezier(.2,.8,.2,1)}
 .hcard header{display:flex;align-items:center;padding:14px 8px 10px 18px;border-bottom:1px solid var(--line)}
-.hcard .seg{flex:1;display:flex;gap:4px}
-.hcard .seg button{height:34px;padding:0 12px;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
+.hcard .seg{flex:1;display:flex;gap:2px;min-width:0}
+.hcard .seg button{height:34px;padding:0 clamp(7px,2vw,12px);flex:none;border-radius:17px;border:0;background:transparent;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
 .hcard .seg button[aria-selected=true]{background:#fff;color:#000}
 .hrec .m{color:#636366;font-size:12px}
 .hrec .act{grid-column:2/4;display:flex;gap:16px;font-size:13px;margin-top:4px}
@@ -291,7 +291,7 @@ body.welcome.wl .stage{opacity:0}
   </div>
   </form>
   </div>
-  <nav class="mlist" aria-label="Pages"><button type="button" class="mrow" id="mbrowse"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></i><b>Browse</b><span id="mbrowse-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="hist"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>History</b><span id="hist-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="crate"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><b>Crate</b><span id="crate-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="pls"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></i><b>Playlists</b><span id="pls-n"></span><em aria-hidden="true">&#8250;</em></button></nav>
+  <nav class="mlist" aria-label="Pages"><button type="button" class="mrow" id="mbrowse"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></i><b>Browse</b><span id="mbrowse-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="hist"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3 3.5V8h4.5M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><b>History</b><span id="hist-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="crate"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><b>Crate</b><span id="crate-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="mshops"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 10v10h16V10M3 4h18l-1 6H4zM9 20v-5h6v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></i><b>Shops</b><span id="mshops-n"></span><em aria-hidden="true">&#8250;</em></button><button type="button" class="mrow" id="pls"><i><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg></i><b>Playlists</b><span id="pls-n"></span><em aria-hidden="true">&#8250;</em></button></nav>
   </section>
   <section id="mbr" hidden>
   <h3>List</h3><div class="src" role="group" aria-label="Which list"><button type="button" id="s-coll" data-src="coll" aria-pressed="true"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg>Collection</button><button type="button" id="s-want" data-src="want" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5l-1.4-1.3C5.4 14.5 2 11.4 2 7.6 2 4.5 4.4 2.2 7.4 2.2c1.7 0 3.4.8 4.6 2.1 1.2-1.3 2.9-2.1 4.6-2.1 3 0 5.4 2.3 5.4 5.4 0 3.8-3.4 6.9-8.6 11.6z" fill="none" stroke="currentColor" stroke-width="2"/></svg>Wantlist</button><button type="button" id="s-shop" data-src="shop" aria-pressed="false"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 10v10h16V10M3 4h18l-1 6H4zM9 20v-5h6v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>Shop</button></div>
@@ -456,6 +456,7 @@ function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
   const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
   $('hist-n').textContent=today?n(today,'track','tracks')+' today':hist().length?'Nothing played today':'Nothing played yet';
   $('crate-n').textContent=n(crate().length,'record','records');
+  $('mshops-n').textContent=dug().length?n(dug().length,'shop','shops')+' dug':'Shops you dig show up here';
   $('pls-n').textContent=n(pls().length,'playlist','playlists');
   $('mshow').textContent=list.length?'Show '+n(list.length,which==='want'?'want':'record',which==='want'?'wants':'records'):all.length?'No records match':which==='shop'?'Nothing loaded':'No records';
   $('mclr').hidden=!(q||f.length)}
@@ -626,8 +627,10 @@ function mergeDoc(a,b){a=a||{};b=b||{};
   const hclr=Math.max(+a.hclr||0,+b.hclr||0),cdel=maxMap(a.cdel,b.cdel),pdel=maxMap(a.pdel,b.pdel);
   const crate=pickBy([...(a.crate||[]),...(b.crate||[])],crateKey,(x,y)=>((y.t||0)>(x.t||0)||((y.t||0)===(x.t||0)&&y.tracks&&!x.tracks)?y:x)).filter(r=>!(cdel[crateKey(r)]>=(r.t||0)));
   const pl=pickBy([...(a.pl||[]),...(b.pl||[])],p=>p.id,(x,y)=>plTime(y)>plTime(x)?y:x).filter(p=>p.id&&!(pdel[p.id]>=plTime(p)));
-  return{hclr,cdel,pdel,crate,pl}}
-const localDoc=()=>{const d=jget(DKEY,{});return{hclr:d.h||0,cdel:d.c||{},pdel:d.p||{},crate:jget('rf-crate',[]),pl:jget('rf-pl',[])}};
+  const sdel=maxMap(a.sdel,b.sdel);
+  const shops=pickBy([...(a.shops||[]),...(b.shops||[])].filter(x=>x&&x.u),x=>String(x.u).toLowerCase(),(x,y)=>{const n=(y.t||0)>(x.t||0)?{...y}:{...x};n.v=Math.max(x.v||1,y.v||1);n.f=Math.min(x.f||n.t,y.f||n.t);return n}).filter(x=>!(sdel[String(x.u).toLowerCase()]>=(x.t||0)));
+  return{hclr,cdel,pdel,crate,pl,sdel,shops}}
+const localDoc=()=>{const d=jget(DKEY,{});return{hclr:d.h||0,cdel:d.c||{},pdel:d.p||{},crate:jget('rf-crate',[]),pl:jget('rf-pl',[]),sdel:d.s||{},shops:jget('rf-dug',[])}};
 let syncing=false,again=false,syncT=0,noStore=false;
 function touch(){clearTimeout(syncT);syncT=setTimeout(sync,1500)}
 /* what the menu says about syncing, under the account name */
@@ -648,16 +651,16 @@ async function sync(){
     if(!r.ok){let t='';try{t=(await r.text()).slice(0,160)}catch(e){}syncNote('Not synced ('+r.status+(t?': '+t:'')+'). Tap Refresh to try again.');return}
     const j=await r.json();
     /* things may have changed here while the answer was on its way, so merge into what's here now */
-    const before=JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')]);
+    const before=JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist'),localStorage.getItem('rf-dug')]);
     const m=mergeDoc(localDoc(),j.doc);
-    jset(DKEY,{h:m.hclr,c:m.cdel,p:m.pdel});jset('rf-crate',m.crate);jset('rf-pl',m.pl);
+    jset(DKEY,{h:m.hclr,c:m.cdel,p:m.pdel,s:m.sdel});jset('rf-crate',m.crate);jset('rf-pl',m.pl);jset('rf-dug',m.shops);
     const sent=new Set(pend.map(playKey));jset(QKEY,jget(QKEY,[]).filter(e=>!sent.has(playKey(e))));
     const hs=new Map();[...jget('rf-hist',[]),...(j.h||[])].forEach(e=>{if(e&&e.t>m.hclr)hs.set(playKey(e),e)});
     jset('rf-hist',[...hs.values()].sort((a,b)=>a.t-b.t).slice(-HMAX));
     jset(SKEY,{u,hgen:j.hgen,hn:j.hn});
     /* synced: the menu stays quiet; only a problem shows a line there */
     syncNote('');
-    if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist')])!==before)synced()}
+    if(JSON.stringify([localStorage.getItem('rf-crate'),localStorage.getItem('rf-pl'),localStorage.getItem('rf-hist'),localStorage.getItem('rf-dug')])!==before){synced();if(which==='shop')shopUi()}}
   catch(e){syncNote('Not synced: couldn\u2019t reach the helper ('+(e&&e.message||e)+'). Tap Refresh to try again.')}finally{syncing=false;if(again){again=false;touch()}}}
 /* coming back to the app, or the page being restored from memory, checks for news from other devices */
 addEventListener('pageshow',e=>{if(e.persisted)sync()});addEventListener('focus',()=>sync());
@@ -741,10 +744,24 @@ function showHist(which){if(which)tab=which;cardBack=null;
   c.className='hcard';c.innerHTML='';
   const hd=el('header'),seg=el('div','seg');seg.setAttribute('role','tablist');
   const bk=el('button','hback','\u2039');bk.setAttribute('aria-label','Back to menu');bk.onclick=()=>menuOpen();hd.appendChild(bk);
-  [['hist','History'],['crate','Crate'],['pl','Playlists']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);b.onclick=()=>showHist(k);seg.appendChild(b)});
+  [['hist','History'],['crate','Crate'],['shops','Shops'],['pl','Playlists']].forEach(([k,t])=>{const b=el('button','',t);b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);b.onclick=()=>showHist(k);seg.appendChild(b)});
   const x=el('button','x','×');x.setAttribute('aria-label','Close');x.onclick=close;hd.append(seg,x);c.appendChild(hd);
   const box=el('div','hl');c.appendChild(box);
   if(tab==='pl'){showPl(box,c);mini();ov.classList.add('on');if(!c.querySelector('input'))x.focus();return}
+  if(tab==='shops'){const sh=dug(),cr=crate();
+    if(!sh.length)box.appendChild(el('div','empty','No shops yet. Open a shop under Browse › Shop and it’s kept here, with when you last dug it.'));
+    else{const h3=el('h3','','Dug');h3.appendChild(el('span','',sh.length+(sh.length===1?' shop':' shops')));box.appendChild(h3)}
+    sh.forEach(x=>{const r=el('div','hrec shop');r.setAttribute('role','button');r.tabIndex=0;
+      const im=el('img');im.alt='';im.src=blank(x.u,x.loc||'');const b=el('b','',x.u);
+      r.append(im,b,el('time','',dmy(x.t)),el('div','a',x.loc||'Discogs seller'));
+      const inC=cr.filter(p=>p.shop&&shopK(p.shop)===shopK(x.u)).length;
+      const meta=[x.n?x.n.toLocaleString()+' for sale':'',(x.v||1)>1?x.v+' visits':'',inC?inC+' in Crate':''].filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
+      const act=el('div','act');
+      const a=el('a','','Discogs');a.href='https://www.discogs.com/seller/'+encodeURIComponent(x.u)+'/profile#no_universal_links';a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a);
+      const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=e=>{e.stopPropagation();undug(x.u);showHist()};act.appendChild(rm);
+      r.appendChild(act);r.onclick=()=>goShop(x.u);r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();goShop(x.u)}};box.appendChild(r)});
+    if(sh.length){const f=el('footer'),b=el('button','exp','Export');b.onclick=()=>exportShops(b);f.appendChild(b);c.appendChild(f)}
+    ov.classList.add('on');x.focus();return}
   if(tab==='crate'){const cr=crate().sort((a,b)=>b.t-a.t);
     if(!cr.length)box.appendChild(el('div','empty','Your crate is empty. Open a record’s details and tap Add to Crate to keep what you want to buy or follow.'));
     else{const h3=el('h3','','Saved');h3.appendChild(el('span','',cr.length+(cr.length===1?' record':' records')));box.appendChild(h3)}
@@ -800,7 +817,7 @@ function jumpTo(p,t){close();
     i=list.findIndex(m);if(i<0){np('Opening '+p.shop+'…');return}pendJump=null}
   if(i>=0){target=i;play(i,t||0)}else np(p.shop?'That record isn’t for sale at '+p.shop+' any more.':'That record isn’t in your collection or wantlist.')}
 let pendJump=null;
-$('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
+$('hist').onclick=()=>showHist('hist');$('crate').onclick=()=>showHist('crate');$('mshops').onclick=()=>showHist('shops');$('pls').onclick=()=>{plOpen=null;showHist('pl')};
 /* small marks next to a record's name: in the Crate (box) and in a playlist (notes) */
 const ICR='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 8h18v12H3zM3 8l2-4h14l2 4M9 12h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   IPL='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 6h12M3 11h12M3 16h7M17 16.5V5l4 1.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="15" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
@@ -1183,9 +1200,23 @@ const cached=k=>{try{if(k==='shop'){const m=JSON.parse(localStorage.getItem('rf-
     if(!m||m.u!==shopU||Date.now()-m.t>SHOPMAX)return null;
     const a=JSON.parse(localStorage.getItem(SRC.shop.key)||'null');return a&&a.map(fromRel)}
   return JSON.parse(localStorage.getItem(SRC[k].key)||'null')}catch(e){return null}};
-/* the last shops opened, newest first, for a one-tap return */
-const recentShops=()=>{try{return JSON.parse(localStorage.getItem('rf-shops')||'[]')}catch(e){return[]}};
-function addRecent(u){const r=[u,...recentShops().filter(x=>x.toLowerCase()!==u.toLowerCase())].slice(0,6);try{localStorage.setItem('rf-shops',JSON.stringify(r))}catch(e){}}
+/* every shop dug, kept with the account like the Crate: u name, f first and t last visit, v visits (a load more than
+   3 hours after the last one), n records for sale, loc where it is. The Browse chips are the 6 latest */
+const DUG='rf-dug',shopK=u=>String(u||'').toLowerCase();
+const dug=()=>jget(DUG,[]).sort((a,b)=>b.t-a.t);
+if(!localStorage.getItem(DUG)){const now=Date.now();jset(DUG,jget('rf-shops',[]).map((u,i)=>({u,f:now-i,t:now-i,v:1})))}
+const recentShops=()=>dug().slice(0,6).map(x=>x.u);
+function dugShop(u,n,loc){const now=Date.now(),k=shopK(u),l=jget(DUG,[]),o=l.find(x=>shopK(x.u)===k);
+  if(o){if(now-o.t>3*3600e3)o.v=(o.v||1)+1;Object.assign(o,{u,t:now,n,loc:loc||o.loc||''})}else l.push({u,f:now,t:now,v:1,n,loc:loc||''});
+  jset(DUG,l);touch()}
+function undug(u){const k=shopK(u),d=jget(DKEY,{});d.s=d.s||{};d.s[k]=Date.now();jset(DKEY,d);jset(DUG,jget(DUG,[]).filter(x=>shopK(x.u)!==k));touch()}
+/* open a shop from anywhere (the Shops page): switch Browse to Shop if needed */
+function goShop(u){close();if(which!=='shop'){shopU=u;try{localStorage.setItem('rf-shopu',u)}catch(e){}$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc('shop')}else if(u!==shopU)openShop(u)}
+function shopsText(){return'Shops \u2013 exported '+dmy(Date.now())+'\n\n'+dug().map((x,i)=>(i+1)+'. '+x.u+(x.loc?' ('+x.loc+')':'')+'\n   Last dug '+dmy(x.t)+'\n   https://www.discogs.com/seller/'+encodeURIComponent(x.u)+'/profile\n   '+shopLink(x.u)).join('\n\n')}
+async function exportShops(b){const text=shopsText();
+  if(navigator.share){try{await navigator.share({title:'Shops',text});return}catch(e){if(e.name==='AbortError')return}}
+  try{await navigator.clipboard.writeText(text);b.textContent='Copied \u2713'}catch(e){b.textContent='Couldn\u2019t copy'}
+  setTimeout(()=>{b.textContent='Export'},2000)}
 /* a link that opens Sleeves straight on a shop, for sharing (a shop can post it, or print it as a QR code) */
 const shopLink=u=>location.origin+location.pathname+'?shop='+encodeURIComponent(u);
 async function shareShop(b){const url=shopLink(shopU);
@@ -1253,7 +1284,7 @@ async function loadUser(u,quiet){
     if(shop)markNew(who,out);
     all=out;rebuild(!!quiet);status(shop?out.length.toLocaleString()+' records for sale at '+who+'.':out.length+' '+S.noun+' from '+u+'.');tlCrawl();
     if(!quiet){menuClose()}
-    if(shop){if(pendJump){const q=pendJump;pendJump=null;setTimeout(()=>jumpTo(q),0)}addRecent(who);try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
+    if(shop){if(pendJump){const q=pendJump;pendJump=null;setTimeout(()=>jumpTo(q),0)}dugShop(who,total,loc);try{localStorage.setItem(S.key,JSON.stringify(out));localStorage.setItem('rf-shopm',JSON.stringify({u:who,t:Date.now(),total,loc,cut:total>out.length&&out.length>=10000}))}catch(e){}shopUi();return}
     try{localStorage.setItem('rf-user',u);localStorage.setItem(S.key,JSON.stringify(out));if(k==='want')wantIds=null;
       if(!dc){if($('keep').checked)localStorage.setItem('rf-token',tok);else localStorage.removeItem('rf-token')}}catch(e){}
     showAcct();
