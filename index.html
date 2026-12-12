@@ -336,10 +336,34 @@ function dsend(method,path){
   if(dc&&HELPER)return fetch(HELPER+'/api'+path,{method,headers:{'X-Sleeves-Auth':dc}});
   const tok=$('token').value.trim();if(!tok)return Promise.reject(new Error('notoken'));
   return fetch('https://api.discogs.com'+path,{method,headers:{Authorization:'Discogs token='+tok}})}
-function dget(path){
+function dfetch(path){
   if(dc&&HELPER)return fetch(HELPER+'/api'+path,{headers:{'X-Sleeves-Auth':dc}});
   const tok=$('token').value.trim();if(!tok)return Promise.reject(new Error('notoken'));
   return fetch('https://api.discogs.com'+path,{headers:{Authorization:'Discogs token='+tok}})}
+/* every read from Discogs goes through one budget. Discogs allows 60 a minute and answers 429 past that,
+   so Sleeves keeps to 54: what you tapped (play, a card, a shop's pages) goes first, and the quiet background
+   work (covers ahead, genres, styles, sold checks) only takes what's left, stops when Discogs says few are
+   left, and rests a minute after a 429. A tap that still meets a 429 waits and tries again by itself */
+const RL={hits:[],cool:0,left:60,leftAt:0,fg:0};const nap=ms=>new Promise(r=>setTimeout(r,ms));
+async function dget(path,bg){
+  if(!bg)RL.fg++;
+  try{for(let tries=0;;tries++){
+      for(;;){const now=Date.now();RL.hits=RL.hits.filter(t=>now-t<60000);let w=0;
+        const low=now-RL.leftAt<20000&&RL.left<=(bg?12:2);
+        if(now<RL.cool)w=bg?RL.cool-now:Math.min(RL.cool-now,4000);
+        else if(RL.hits.length>=(bg?40:54))w=60050-(now-RL.hits[0]);
+        else if(low)w=bg?6000:1500;
+        else if(bg&&RL.fg)w=700;
+        if(w<=0)break;await nap(Math.min(w,bg?w:4000))}
+      RL.hits.push(Date.now());
+      const r=await dfetch(path),left=r.headers.get('X-Discogs-Ratelimit-Remaining');
+      if(left!=null&&left!==''){RL.left=+left;RL.leftAt=Date.now()}
+      if(r.status!==429)return r;
+      RL.cool=Date.now()+60000;RL.left=0;RL.leftAt=Date.now();
+      if(bg||tries>=3)return r;
+      busyNote();await nap(5000*(tries+1))}}
+  finally{if(!bg)RL.fg--}}
+function busyNote(){try{if($('np')&&/Loading/.test($('np').textContent))np('Discogs is busy, a few seconds…')}catch(e){}}
 const stage=$('stage'),ov=$('ov');
 const POOL=25,HALF=12;
 let all=[],list=[],pos=0,target=0,vel=0,cw=240,dragging=false,last=0;
@@ -580,10 +604,15 @@ function comeBack(){const a=away;if(!a)return;away=null;if(!a.on||!player||!read
   away={on:true,t:a.t,v:a.v};setTimeout(()=>{away=null;tryPlay(0)},250)}
 document.addEventListener('visibilitychange',()=>document.hidden?goAway():comeBack());
 addEventListener('pagehide',goAway);addEventListener('pageshow',()=>{if(!document.hidden)comeBack()});
-async function tracksFor(it){
+/* one lookup per record at a time: a tap while the look-ahead is already asking waits for that answer */
+const relP=new Map();
+async function tracksFor(it,bg){
   if(it.tracks)return it.tracks;if(!it.id)throw new Error('none');
-  const r=await dget('/releases/'+it.id);
-  if(!r.ok)throw new Error('Discogs answered '+r.status+'.');fromRelease(it,await r.json());return it.tracks}
+  let p=relP.get(it.id);
+  if(!p){p=dget('/releases/'+it.id,bg).then(async r=>{
+      if(r.status===429)throw new Error('Discogs is busy right now (429). Tap again in a minute.');
+      if(!r.ok)throw new Error('Discogs answered '+r.status+'.');return r.json()}).finally(()=>relP.delete(it.id));relP.set(it.id,p)}
+  const j=await p;if(!it.tracks)fromRelease(it,j);return it.tracks}
 /* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
 function fromRelease(it,j){
   if(!it.img&&!it.lid&&j.images&&j.images[0])it.img=j.images[0].uri;
@@ -633,7 +662,7 @@ let pfAt=0,pf,pfLast=0,pfDir=1;function prefetch(i){clearTimeout(pf);
   if(i!==pfLast)pfDir=i>pfLast?1:-1;pfLast=i;
   const near=which==='shop'?[0,1,2,3,4,5,6,7,8].map(n=>n*pfDir).concat([-1,-2,-3].map(n=>n*pfDir)):[0];let k=0;
   const step=()=>{while(k<near.length){const it=list[i+near[k++]];
-      if(it&&!it.tracks&&it.id&&signedIn()){pfAt=Date.now();tracksFor(it).then(()=>{pf=setTimeout(step,1100)}).catch(e=>{pf=setTimeout(step,/429/.test(e.message)?61000:1100)});return}}};
+      if(it&&!it.tracks&&it.id&&signedIn()){pfAt=Date.now();tracksFor(it,1).then(()=>{pf=setTimeout(step,1100)}).catch(e=>{pf=setTimeout(step,/429/.test(e.message)?61000:1100)});return}}};
   pf=setTimeout(step,which==='shop'?250:600)}
 /* pause always pauses whatever is sounding, even after swiping to another sleeve;
    the player's own state is trusted over our flag, since iPhone can drift from it */
@@ -770,7 +799,7 @@ let filling=false;
 async function fillTracks(){if(filling||!signedIn())return;filling=true;
   try{for(const p of crate()){if(p.tracks||!p.id)continue;
     const it=all.find(x=>x.id===p.id)||{id:p.id};
-    try{const t=await tracksFor(it);const c=crate(),e=c.find(x=>sameRec(x,p));if(e){e.tracks=t.map(x=>x.title);if(!e.url&&it.url)e.url=it.url;saveCrate(c)}}catch(e){}
+    try{const t=await tracksFor(it,1);const c=crate(),e=c.find(x=>sameRec(x,p));if(e){e.tracks=t.map(x=>x.title);if(!e.url&&it.url)e.url=it.url;saveCrate(c)}}catch(e){}
     await new Promise(r=>setTimeout(r,1100))}}finally{filling=false}}
 /* records saved from a shop: check, quietly and at most once an hour each, that they're still for sale and at what price.
    A shop loaded in the last 6 hours already answers for its own listings without asking Discogs */
@@ -780,7 +809,7 @@ async function checkSold(){if(checking||!signedIn())return;checking=true;let cha
     for(const p of crate()){if(!p.lid||p.sold||now-(p.chk||0)<3600e3)continue;
       let sold=false,price=p.price,known=shopNow.get(p.lid);
       if(known)price=known.price||price;
-      else{let r;try{r=await dget('/marketplace/listings/'+p.lid)}catch(e){continue}
+      else{let r;try{r=await dget('/marketplace/listings/'+p.lid,1)}catch(e){continue}
         if(r.status===429)break;
         if(r.status===404)sold=true;else if(r.ok){const j=await r.json();sold=j.status&&j.status!=='For Sale';if(j.price)price={value:+j.price.value,currency:j.price.currency}}
         else continue;
@@ -937,7 +966,7 @@ const sTried=new Set();let sFill=false;
 async function fillStyles(){if(sFill||!signedIn()||location.protocol==='file:')return;sFill=true;
   try{for(;;){const need=pls().flatMap(p=>p.items).find(e=>e.rid&&!stylesOf(e).length&&!sTried.has(e.rid));if(!need)break;
       const rid=need.rid;sTried.add(rid);
-      try{const r=await dget('/releases/'+rid);if(r.ok){const j=await r.json(),s=j.styles||[];
+      try{const r=await dget('/releases/'+rid,1);if(r.ok){const j=await r.json(),s=j.styles||[];
         if(s.length){const a=pls();a.forEach(p=>p.items.forEach(e=>{if(e.rid===rid)e.s=s}));savePls(a);
           if(tab==='pl'&&plOpen&&ov.classList.contains('on')&&!$('card').querySelector('input,.sheet'))redraw()}}}catch(e){}
       await new Promise(r=>setTimeout(r,1100))}}finally{sFill=false}}
@@ -1231,7 +1260,7 @@ async function tlStep(){
   const shop=which==='shop',it=tlTodo()[0];tlNote();if(!it)return;
   if(shop&&Date.now()-pfAt<4000)return tlCrawl(2000);
   tlBusy=true;let wait=shop?2000:2500;
-  try{const r=await dget('/releases/'+it.id);
+  try{const r=await dget('/releases/'+it.id,1);
     if(r.ok){fromRelease(it,await r.json());if(it.lid)it.rq=1}
     else if(r.status===404){it.rq=1;tl[it.id]='';try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}}
     else wait=r.status===429?61000:30000}
