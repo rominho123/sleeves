@@ -502,13 +502,16 @@ function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
 /* the lock screen, Control Center, Apple Watch and AirPods talk to whichever player in the page is making sound. That is
    YouTube's, which only offers -10 s / +10 s and ignores a double tap. A silent, looping sound of Sleeves' own plays
    alongside it so that iOS hands those controls to Sleeves instead, with next / previous track. If iOS answers by
-   pausing YouTube (it allows one sound at a time on some versions), Sleeves drops the silent sound and plays on. */
-const sil=(()=>{const n=4000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+   pausing YouTube (it allows one sound at a time on some versions), Sleeves drops the silent sound and plays on.
+   It lasts a minute and isn't perfectly flat, since iOS leaves very short or empty sounds out of the controls. */
+const sil=(()=>{const n=8000*60,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
   w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
-  d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);
+  d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);for(let i=44;i<b.length;i+=4000)b[i]=129;
   const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');a.preload='auto';return a})();
 let silOff=false,silAt=0;
-function hold(){clearTimeout(silT);if(silOff||!sil.paused)return;silAt=Date.now();sil.play().catch(()=>{})}
+function hold(){clearTimeout(silT);if(silOff)return;silAt=Date.now();
+  /* iOS gives the controls to the sound that started last: start it again after YouTube's, even if it was running */
+  if(!sil.paused)sil.pause();sil.play().catch(()=>{})}
 /* on pause the silent sound keeps going for a while: with the screen locked, iOS only lets a page start sound again
    (YouTube's player, on play from the AirPods or lock screen) while that page is still sounding. After 15 minutes
    of pause it stops, and play is then done from the app */
