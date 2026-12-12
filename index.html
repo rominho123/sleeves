@@ -141,6 +141,9 @@ body.welcome.wl .stage{opacity:0}
 .card .acts .x:last-child{grid-column:1/-1}
 .card .x.cr{background:#fff;color:#000;border-color:#fff}
 .card .x.cr.on{background:transparent;color:#fff;border-color:var(--line)}
+.card .x.buy{display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:inherit}
+.card .credit{color:#636366;font-size:11px;text-align:center;margin-top:8px}
+.card .credit a{color:#636366}
 .hcard header .x{width:40px;height:40px;border:0;background:transparent;color:var(--dim);font-size:22px;cursor:pointer}
 .hcard .hl{overflow:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
 .hcard h3{position:sticky;top:0;background:#0c0c0dee;margin:0;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between}
@@ -316,6 +319,11 @@ const $=id=>document.getElementById(id);
 const HELPER='https://sleeves-helper.vercel.app';
 let dc='';try{dc=localStorage.getItem('rf-dc')||sessionStorage.getItem('rf-dc')||''}catch(e){}
 const signedIn=()=>!!(dc||$('token').value.trim());
+/* the one kind of write Sleeves makes on Discogs: adding to or removing from the signed-in person's Wantlist */
+function dsend(method,path){
+  if(dc&&HELPER)return fetch(HELPER+'/api'+path,{method,headers:{'X-Sleeves-Auth':dc}});
+  const tok=$('token').value.trim();if(!tok)return Promise.reject(new Error('notoken'));
+  return fetch('https://api.discogs.com'+path,{method,headers:{Authorization:'Discogs token='+tok}})}
 function dget(path){
   if(dc&&HELPER)return fetch(HELPER+'/api'+path,{headers:{'X-Sleeves-Auth':dc}});
   const tok=$('token').value.trim();if(!tok)return Promise.reject(new Error('notoken'));
@@ -982,12 +990,18 @@ function open(i,back){const it=typeof i==='object'?i:list[i];if(!it)return;cardB
   if(it.id){const a=document.createElement('a');/* #no_universal_links is Discogs' own switch to open the web page instead of their iOS app */
   a.href=(/^https:\/\/www\.discogs\.com\//.test(it.url||'')?it.url:'https://www.discogs.com/release/'+encodeURIComponent(it.id))+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View on Discogs';inf.appendChild(a)}
   /* a shop's record: link to the listing itself, where it can be bought; Discogs asks for this credit next to their data */
-  if(it.lid){const a=document.createElement('a');a.href='https://www.discogs.com/sell/item/'+encodeURIComponent(it.lid)+'#no_universal_links';a.target='_blank';a.rel='noopener';a.textContent='View listing · Data provided by Discogs';inf.appendChild(a)}
+  if(it.lid){const p=document.createElement('div');p.className='credit';const a=document.createElement('a');a.href=listingUrl(it);a.target='_blank';a.rel='noopener';a.textContent='Data provided by Discogs';p.appendChild(a);inf.appendChild(p)}
   const cb=document.createElement('button');cb.className='x cr';const cbSet=on=>{cb.textContent=on?'\u2713 In your Crate':'Add to Crate';cb.classList.toggle('on',on)};
   cbSet(inCrate(it));cb.onclick=()=>{cbSet(toggleCrate(it));hb.replaceWith(badges(it))};
   const pb=document.createElement('button');pb.className='x pl';pb.textContent='Add to Playlist';pb.onclick=()=>pickFor(it);
   const x=document.createElement('button');x.className='x';x.textContent='Close';x.onclick=close;
-  const acts=document.createElement('div');acts.className='acts';acts.append(cb,pb,x);inf.appendChild(acts);
+  const acts=document.createElement('div');acts.className='acts';
+  /* a shop's record: put it on your Discogs Wantlist, or go to the listing to buy it (the API has no cart) */
+  if(it.lid){const wb=document.createElement('button');wb.className='x';const wSet=on=>{wb.textContent=on?'\u2713 In your Wantlist':'Add to Wantlist'};wSet(inWant(it));
+    wb.onclick=async()=>{const on=inWant(it);wb.disabled=true;wb.textContent=on?'Removing\u2026':'Adding\u2026';
+      try{await setWant(it,!on);wSet(!on)}catch(e){wb.textContent=e.message;setTimeout(()=>wSet(inWant(it)),2500)}wb.disabled=false};
+    const bb=document.createElement('a');bb.className='x buy';bb.href=listingUrl(it);bb.target='_blank';bb.rel='noopener';bb.textContent='Buy on Discogs';acts.append(wb,bb)}
+  acts.append(cb,pb,x);inf.appendChild(acts);
   c.appendChild(inf);ov.classList.add('on')}
 function close(){if(cardBack){const f=cardBack;cardBack=null;return f()}ov.classList.remove('on');shown=-1;stage.focus()}
 /* only a tap on the dark backdrop closes; taps inside the card (like the Discogs link) do not */
@@ -1081,6 +1095,16 @@ const normListing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) 
   return{id:r.id,lid:l.id,title:r.title||m[2]||'Untitled',artist,year:r.year||0,format:r.format||m[3]||'',label:r.label||'',lb:[r.label,r.catalog_number].filter(Boolean).join(' '),
   genres:'',g:[],s:[],img:/spacer\.gif/.test(r.thumbnail||'')?'':(r.thumbnail||''),price:l.price?{value:+l.price.value,currency:l.price.currency}:null,cond:short(l.condition),sleeve:short(l.sleeve_condition),
   note:l.comments||'',added:posted,date:(l.posted||'').slice(0,10)}};
+const listingUrl=it=>'https://www.discogs.com/sell/item/'+encodeURIComponent(it.lid)+'#no_universal_links';
+/* the Wantlist as Sleeves last loaded it (it isn't kept fresh by Discogs, so adds and removes here update it too) */
+const inWant=it=>!!it.id&&(cached('want')||[]).some(w=>w.id===it.id);
+async function setWant(it,on){const u=$('user').value.trim();if(!u||!signedIn())throw new Error('Sign in first');
+  const r=await dsend(on?'PUT':'DELETE','/users/'+encodeURIComponent(u)+'/wants/'+it.id);
+  if(r.status===429)throw new Error('Discogs is busy, try again');
+  if(!r.ok&&!(r.status===404&&!on))throw new Error('Discogs answered '+r.status);
+  let w=cached('want')||[];w=w.filter(x=>x.id!==it.id);
+  if(on){const{lid,price,cond,sleeve,note,...rec}=it;w.unshift({...rec,tracks:undefined,added:Date.now(),date:new Date().toISOString().slice(0,10)})}
+  try{localStorage.setItem('rf-want',JSON.stringify(w))}catch(e){}}
 /* a shop can be typed as a username or pasted as a link to its Discogs page */
 const shopName=v=>{v=v.trim();const m=v.match(/discogs\.com\/(?:[a-z]{2}\/)?(?:seller|user)\/([^\/?#]+)/i);return decodeURIComponent(m?m[1]:v.replace(/^@/,''))};
 let which='coll',seq=0;try{const k=localStorage.getItem('rf-src');if(k==='want'||k==='shop'&&localStorage.getItem('rf-shopu'))which=k}catch(e){}

@@ -46,7 +46,7 @@ function appUrl(env) {
 function cors(env, h = new Headers()) {
   h.set('Access-Control-Allow-Origin', appUrl(env).origin);
   h.set('Access-Control-Allow-Headers', 'X-Sleeves-Auth, Content-Type');
-  h.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
   h.set('Access-Control-Expose-Headers', 'X-Discogs-Ratelimit, X-Discogs-Ratelimit-Remaining');
   h.set('Vary', 'Origin');
   return h;
@@ -114,13 +114,18 @@ async function callback(req, env) {
 
 async function proxy(req, env) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(env) });
-  if (req.method !== 'GET') return new Response('Only GET', { status: 405, headers: cors(env) });
   const [tok, sec] = (req.headers.get('X-Sleeves-Auth') || '').split(':');
   if (!tok || !sec) return new Response('Not signed in', { status: 401, headers: cors(env) });
   const u = new URL(req.url);
   const path = u.searchParams.get('__p') || u.pathname;
   u.searchParams.delete('__p');
+  // reads go through as they are; the only writes allowed are adding to and removing from the person's own Wantlist
+  // (Discogs itself refuses a Wantlist that isn't the signed-in person's)
+  const write = req.method === 'PUT' || req.method === 'DELETE';
+  if (req.method !== 'GET' && !(write && /^\/api\/users\/[^/]+\/wants\/\d+$/.test(path)))
+    return new Response('Not allowed', { status: 405, headers: cors(env) });
   const r = await fetch(API + path.slice(4) + u.search, {
+    method: req.method,
     headers: { Authorization: oauthHeader(env, { oauth_token: tok }, sec), 'User-Agent': UA },
   });
   const h = cors(env);
