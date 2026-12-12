@@ -251,10 +251,16 @@ function mergeDoc(a, b) {
   const crate = pick([...(a.crate || []), ...(b.crate || [])], crateKey,
     (x, y) => ((y.t || 0) > (x.t || 0) || ((y.t || 0) === (x.t || 0) && y.tracks && !x.tracks) ? y : x)).filter(r => !(cdel[crateKey(r)] >= (r.t || 0)));
   const pl = pick([...(a.pl || []), ...(b.pl || [])], p => p.id, (x, y) => (plTime(y) > plTime(x) ? y : x)).filter(p => p.id && !(pdel[p.id] >= plTime(p)));
-  return { hclr, cdel, pdel, crate, pl };
+  // shops dug (one per seller name): the latest visit wins, visits and first visit are kept across devices
+  const sdel = maxMap(a.sdel, b.sdel), low = x => String(x.u).toLowerCase();
+  const shops = pick([...(a.shops || []), ...(b.shops || [])].filter(x => x && x.u), low, (x, y) => {
+    const n = (y.t || 0) > (x.t || 0) ? { ...y } : { ...x };
+    n.v = Math.max(x.v || 1, y.v || 1); n.f = Math.min(x.f || n.t, y.f || n.t); return n;
+  }).filter(x => !(sdel[low(x)] >= (x.t || 0)));
+  return { hclr, cdel, pdel, crate, pl, sdel, shops };
 }
 
-// POST /sync {hgen, hn, hadd: [new plays], doc: {crate, pl, cdel, pdel, hclr}}
+// POST /sync {hgen, hn, hadd: [new plays], doc: {crate, pl, cdel, pdel, hclr, shops, sdel}}
 // Answers {doc, hgen, hn, h}: the merged doc and the plays this device hasn't seen yet.
 // hgen changes when the history is cleared; hn counts the plays stored so far.
 async function sync(req, env) {
