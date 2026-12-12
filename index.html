@@ -489,7 +489,7 @@ let queue=null,qi=0,qname='',cur=null;
 let want=false,hidAt=0,away=null,loadAt=0;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
-function setPlaying(on){playing=on;want=on;on?hold():sil.pause();if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
+function setPlaying(on){playing=on;want=on;on?hold():letGo();if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
@@ -508,15 +508,24 @@ const sil=(()=>{const n=4000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(
   d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);
   const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');a.preload='auto';return a})();
 let silOff=false,silAt=0;
-function hold(){if(silOff||!sil.paused)return;silAt=Date.now();sil.play().catch(()=>{})}
+function hold(){clearTimeout(silT);if(silOff||!sil.paused)return;silAt=Date.now();sil.play().catch(()=>{})}
+/* on pause the silent sound keeps going for a while: with the screen locked, iOS only lets a page start sound again
+   (YouTube's player, on play from the AirPods or lock screen) while that page is still sounding. After 15 minutes
+   of pause it stops, and play is then done from the app */
+let silT=0;function letGo(){clearTimeout(silT);silT=setTimeout(()=>{if(!playing)sil.pause()},15*60e3)}
+/* play from the AirPods or lock screen: ask YouTube's player again if it hasn't started a moment later */
+function resume(){if(!player||!ready)return;player.playVideo();setPlaying(true);
+  [700,1600].forEach(ms=>setTimeout(()=>{if(want&&player.getPlayerState()!==1&&player.getPlayerState()!==3)player.playVideo()},ms))}
 /* iPhone only lets a page start a sound inside a tap: the first tap anywhere readies the silent sound */
 addEventListener('pointerup',function un(){removeEventListener('pointerup',un,true);if(sil.paused&&!playing)sil.play().then(()=>{if(!playing)sil.pause()}).catch(()=>{})},true);
 /* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
 function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
   try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
 if(navigator.mediaSession){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
-  h('play',()=>{if(player&&ready){player.playVideo();setPlaying(true)}});
-  h('pause',()=>{if(player&&ready){player.pauseVideo();setPlaying(false)}});
+  /* the silent sound keeps playing while paused, so iOS may send pause again for a press that means play:
+     both buttons follow Sleeves' own state */
+  h('play',()=>{if(!playing)resume()});
+  h('pause',()=>{if(!player||!ready)return;if(playing){player.pauseVideo();setPlaying(false)}else resume()});
   /* no ±10 s buttons: with these cleared iOS shows previous / next track */
   h('seekbackward',null);h('seekforward',null);
   h('nexttrack',()=>next());h('previoustrack',()=>prev());
