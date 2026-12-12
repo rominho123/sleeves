@@ -687,12 +687,31 @@ async function fillTracks(){if(filling||!signedIn())return;filling=true;
     const it=all.find(x=>x.id===p.id)||{id:p.id};
     try{const t=await tracksFor(it);const c=crate(),e=c.find(x=>sameRec(x,p));if(e){e.tracks=t.map(x=>x.title);if(!e.url&&it.url)e.url=it.url;saveCrate(c)}}catch(e){}
     await new Promise(r=>setTimeout(r,1100))}}finally{filling=false}}
+/* records saved from a shop: check, quietly and at most once an hour each, that they're still for sale and at what price.
+   A shop loaded in the last 6 hours already answers for its own listings without asking Discogs */
+let checking=false;
+async function checkSold(){if(checking||!signedIn())return;checking=true;let changed=false;
+  try{const now=Date.now(),shopNow=which==='shop'?new Map(all.filter(x=>x.lid).map(x=>[x.lid,x])):new Map();
+    for(const p of crate()){if(!p.lid||p.sold||now-(p.chk||0)<3600e3)continue;
+      let sold=false,price=p.price,known=shopNow.get(p.lid);
+      if(known)price=known.price||price;
+      else{let r;try{r=await dget('/marketplace/listings/'+p.lid)}catch(e){continue}
+        if(r.status===429)break;
+        if(r.status===404)sold=true;else if(r.ok){const j=await r.json();sold=j.status&&j.status!=='For Sale';if(j.price)price={value:+j.price.value,currency:j.price.currency}}
+        else continue;
+        await new Promise(r=>setTimeout(r,1100))}
+      const c=crate(),e=c.find(x=>x.lid===p.lid);if(!e)continue;
+      if(sold&&!e.sold){e.sold=true;changed=true}
+      if(price&&(!e.price||e.price.value!==price.value)){e.price=price;changed=true}
+      e.chk=now;saveCrate(c)}}
+  finally{checking=false}
+  if(changed&&ov.classList.contains('on')&&tab==='crate'&&$('card').className==='hcard')showHist()}
 /* the crate as a plain note: share sheet on the phone, copied to the clipboard elsewhere */
 function crateText(){const cr=crate().sort((a,b)=>a.t-b.t);
   return'Crate \u2013 exported '+dmy(Date.now())+'\n\n'+cr.map((p,i)=>{
     const meta=[p.label,p.year||''].filter(Boolean).join(', ');
     return[(i+1)+'. '+p.artist+' \u2013 '+p.title+(meta?' ('+meta+')':''),
-      ...(p.shop?['   At '+p.shop+[p.price?money(p.price):'',p.cond].filter(Boolean).map(x=>', '+x).join('')+': https://www.discogs.com/sell/item/'+p.lid]:[]),
+      ...(p.shop?['   '+(p.sold?'Sold at ':'At ')+p.shop+[p.price?money(p.price):'',p.cond].filter(Boolean).map(x=>', '+x).join('')+': https://www.discogs.com/sell/item/'+p.lid]:[]),
       ...(p.tracks&&p.tracks.length?['   Tracks: '+p.tracks.join(' / ')]:[]),
       ...(p.id?['   '+(/^https:\/\/www\.discogs\.com\//.test(p.url||'')?p.url:'https://www.discogs.com/release/'+p.id)]:[])].join('\n')}).join('\n\n')}
 async function exportCrate(b){const text=crateText();
@@ -719,14 +738,14 @@ function showHist(which){if(which)tab=which;cardBack=null;
     cr.forEach(p=>{const r=el('div','hrec');r.setAttribute('role','button');r.tabIndex=0;
       const d=new Date(p.t);
       r.append(thumb(p),withBdg(p.title,{id:p.id,title:p.title,artist:p.artist}),el('time','',dmy(p.t)),el('div','a',p.artist));
-      const meta=(p.shop?['At '+p.shop,p.price?money(p.price):'',p.cond]:[p.label,p.year||'']).filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
+      const meta=(p.shop?[p.sold?'Sold at '+p.shop:'At '+p.shop,p.sold?'':p.price?money(p.price):'',p.sold?'':p.cond]:[p.label,p.year||'']).filter(Boolean).join(' · ');if(meta)r.appendChild(el('div','a m',meta));
       const act=el('div','act');
       if(p.lid){const a=el('a','','Listing');a.href='https://www.discogs.com/sell/item/'+encodeURIComponent(p.lid)+'#no_universal_links';a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
       if(p.id){const a=el('a','','Discogs');a.href=discogsUrl(p);a.target='_blank';a.rel='noopener';a.onclick=e=>e.stopPropagation();act.appendChild(a)}
       const rm=el('a','','Remove');rm.setAttribute('role','button');rm.onclick=e=>{e.stopPropagation();uncrate(p);saveCrate(crate().filter(x=>!sameRec(x,p)));showHist()};act.appendChild(rm);
       r.appendChild(act);
       r.onclick=()=>jumpTo(p);r.onkeydown=e=>{if(e.key==='Enter'){e.stopPropagation();jumpTo(p)}};box.appendChild(r)});
-    if(cr.length){const f=el('footer'),b=el('button','exp','Export');b.onclick=()=>exportCrate(b);f.appendChild(b);c.appendChild(f);fillTracks()}
+    if(cr.length){const f=el('footer'),b=el('button','exp','Export');b.onclick=()=>exportCrate(b);f.appendChild(b);c.appendChild(f);fillTracks();checkSold()}
     ov.classList.add('on');x.focus();return}
   const h=hist().sort((a,b)=>b.t-a.t);
   if(!h.length)box.appendChild(el('div','empty','Nothing played yet. Tracks you play show up here, day by day.'));
