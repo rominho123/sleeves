@@ -299,7 +299,7 @@ body.welcome.wl .stage{opacity:0}
   <div class="shopmsg" id="shopmsg" aria-live="polite" hidden></div>
   <div class="shops" id="shops" hidden></div>
   <div class="shopn" id="shopn" hidden></div>
-  <div class="mpad" id="fshw" hidden style="padding-top:8px"><select id="fsh" aria-label="Show"><option value="">All records for sale</option><option value="new">New since your last visit</option><option value="want">On your Wantlist</option></select></div>
+  <div class="mpad" id="fshw" hidden style="padding-top:8px"><select id="fsh" aria-label="Show"><option value="">All records for sale</option><option value="new">New since your last visit</option><option value="want">On your Wantlist</option><option value="audio">With audio</option></select></div>
   <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Artist, title, label or track" aria-label="Search"><div class="qhint" id="qhint" aria-live="polite" hidden></div></div>
   <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
   <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option><option value="price">Price, low first</option></select></div>
@@ -402,7 +402,7 @@ let shown=-1;
 function caption(){
   const i=Math.max(0,Math.min(list.length-1,Math.round(pos)));if(i===shown)return;shown=i;
   const it=list[i];prefetch(i);
-  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
+  const ct=$('ct');ct.innerHTML='';ct.appendChild(Object.assign(document.createElement('span'),{className:'tt',textContent:it?it.title:'No records'}));if(it)ct.appendChild(badges(it));$('ca').textContent=it?it.artist:'';$('cm').textContent=it?(it.price?[money(it.price),it.cond,it.au===0?'no audio':it.label]:[it.label,it.year||'']).filter(Boolean).join(' · '):'';
 }
 function tick(now){
   const dt=Math.min(.05,(now-last)/1000||.016);last=now;
@@ -450,7 +450,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 /* the ⋯ menu: the account on top, then a row per page (Browse, History, Crate, Playlists) */
 const pan=$('pan');
 function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
-  const f=[$('fg').value,$('fs').value,$('fy').value,which==='shop'?{new:'new',want:'on your Wantlist'}[$('fsh').value]:''].filter(Boolean),q=$('q').value.trim();
+  const f=[$('fg').value,$('fs').value,$('fy').value,which==='shop'?{new:'new',want:'on your Wantlist',audio:'with audio'}[$('fsh').value]:''].filter(Boolean),q=$('q').value.trim();
   const so={artist:'by artist',title:'by title',year:'by year',added:'newest first',price:'by price'}[$('sort').value];
   $('mbrowse-n').textContent=[which==='shop'?(shopU?'Shop: '+shopU:'Shop'):which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
   const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
@@ -522,7 +522,7 @@ function fromRelease(it,j){
   /* a shop's list only has small thumbnails: the record's own page has the full cover */
   if((!it.img||it.lid)&&j.images&&j.images[0])it.img=j.images[0].uri;
   if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;
-  if(!it.tracks)it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);
+  if(!it.tracks){it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);if(it.lid)it.au=it.tracks.length?1:0}
   keepTl(it,j)}
 function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
@@ -1040,7 +1040,7 @@ function rebuild(keep){
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(target)];
   fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value,fsh=$('fsh').value;
   const qw=fold(q).split(/\s+/).filter(Boolean);
-  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy)&&(which!=='shop'||!fsh||(fsh==='new'?it.fresh:inWant(it))));
+  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy)&&(which!=='shop'||!fsh||(fsh==='new'?it.fresh:fsh==='audio'?it.au!==0:inWant(it))));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
@@ -1089,7 +1089,7 @@ $('sort').onchange=()=>rebuild(true);
 /* genre, style and year menus list only what the current list holds; style follows the chosen genre */
 function fillFilters(){
   $('fshw').hidden=which!=='shop';if(which==='shop'){const o=$('fsh').options,nn=all.filter(it=>it.fresh).length,nw=all.filter(inWant).length;
-    o[1].textContent='New since your last visit ('+nn+')';o[2].textContent='On your Wantlist ('+nw+')'}
+    o[1].textContent='New since your last visit ('+nn+')';o[2].textContent='On your Wantlist ('+nw+')';o[3].textContent='With audio ('+all.filter(it=>it.au!==0).length+')'}
   const set=(id,label,vals,num)=>{const el=$(id),v=el.value,u=[...new Set(vals)].filter(Boolean);
     u.sort(num?(a,b)=>b-a:(a,b)=>a.localeCompare(b));el.innerHTML='';
     [['',label],...u.map(x=>[String(x),String(x)])].forEach(([val,t])=>{const o=document.createElement('option');o.value=val;o.textContent=t;el.appendChild(o)});
@@ -1121,7 +1121,7 @@ const normListing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) 
   const artist=(r.artist||m[1]||'Unknown artist').replace(/\s\(\d+\)$/,''),posted=Date.parse(l.posted)||0;
   return{id:r.id,lid:l.id,title:r.title||m[2]||'Untitled',artist,year:r.year||0,format:r.format||m[3]||'',label:r.label||'',lb:[r.label,r.catalog_number].filter(Boolean).join(' '),
   genres:'',g:[],s:[],img:/spacer\.gif/.test(r.thumbnail||'')?'':(r.thumbnail||''),price:l.price?{value:+l.price.value,currency:l.price.currency}:null,cond:short(l.condition),sleeve:short(l.sleeve_condition),
-  note:l.comments||'',added:posted,date:(l.posted||'').slice(0,10)}};
+  note:l.comments||'',au:typeof l.audio==='boolean'?+l.audio:undefined,added:posted,date:(l.posted||'').slice(0,10)}};
 /* new since your last visit: each shop remembers which listings it had. A load more than 3 hours after the
    last one counts as a new visit; until then the marks stay measured against the visit before */
 function markNew(u,items){const key='rf-seen:'+u.toLowerCase(),now=Date.now(),lids=items.map(x=>x.lid);let v=null;
