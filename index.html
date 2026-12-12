@@ -84,6 +84,7 @@ button,input,select{font:inherit;color:inherit}
 #mbr input,#mbr select{width:100%;background:#000;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:16px;height:40px;outline:none;color:#fff}
 #mbr .filt{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 18px}
 #mbr .filt select:first-child{grid-column:1/-1}
+#mbr .fsc{padding:8px 18px 0}#mbr .fsc button{display:inline-flex;align-items:center;gap:6px}
 #mbr select{-webkit-appearance:none;appearance:none;padding:6px 22px 6px 10px;text-overflow:ellipsis;background:#000 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center}
 #mbr select.on{border-color:#fff}
 #mbr .mclr{margin:14px 0 4px;border:0;background:transparent;color:var(--dim);font-size:13px;cursor:pointer;padding:6px 0}
@@ -308,7 +309,7 @@ body.welcome.wl .stage{opacity:0}
   <div class="shopn" id="shopn" hidden></div>
   <div class="mpad" id="fshw" hidden style="padding-top:8px"><select id="fsh" aria-label="Show"><option value="">All records for sale</option><option value="new">New since your last visit</option><option value="want">On your Wantlist</option><option value="audio">With audio</option></select></div>
   <h3>Search</h3><div class="mpad"><input type="search" id="q" placeholder="Artist, title, label or track" aria-label="Search"><div class="qhint" id="qhint" aria-live="polite" hidden></div></div>
-  <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div>
+  <h3>Filter</h3><div class="filt"><select id="fg" aria-label="Genre"><option value="">Genre</option></select><select id="fs" aria-label="Add a style"><option value="">Style</option></select><select id="fy" aria-label="Year"><option value="">Year</option></select></div><div class="chips fsc" id="fsc" role="group" aria-label="Styles picked" hidden></div>
   <h3>Sort</h3><div class="mpad"><select id="sort" aria-label="Sort"><option value="artist">Artist</option><option value="title">Title</option><option value="year">Year</option><option value="added">Newest first</option><option value="price">Price, low first</option></select></div>
   <div class="mpad"><button type="button" class="mclr" id="mclr" hidden>Clear search and filters</button></div>
   </section>
@@ -457,7 +458,7 @@ const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(
 /* the ⋯ menu: the account on top, then a row per page (Browse, History, Crate, Playlists) */
 const pan=$('pan');
 function menuSubs(){const n=(x,one,many)=>x+' '+(x===1?one:many);
-  const f=[$('fg').value,$('fs').value,$('fy').value,which==='shop'?{new:'new',want:'on your Wantlist',audio:'with audio'}[$('fsh').value]:''].filter(Boolean),q=$('q').value.trim();
+  const f=[$('fg').value,[...sty].join(' + '),$('fy').value,which==='shop'?{new:'new',want:'on your Wantlist',audio:'with audio'}[$('fsh').value]:''].filter(Boolean),q=$('q').value.trim();
   const so={artist:'by artist',title:'by title',year:'by year',added:'newest first',price:'by price'}[$('sort').value];
   $('mbrowse-n').textContent=[which==='shop'?(shopU?'Shop: '+shopU:'Shop'):which==='want'?'Wantlist':'Collection',...(q?['“'+q+'”']:[]),...f,so].join(' · ');
   const today=hist().filter(e=>dayKey(e.t)===dayKey(Date.now())).length;
@@ -476,7 +477,7 @@ function menuClose(){if(!pan.classList.contains('on'))return;pan.classList.remov
 $('menu').onclick=()=>pan.classList.contains('on')?menuClose():menuOpen();
 $('mx').onclick=menuClose;$('mback').onclick=()=>menuPage('home');$('mshow').onclick=menuClose;
 $('mbrowse').onclick=()=>menuPage('browse');
-$('mclr').onclick=()=>{$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');rebuild(true);menuSubs()};
+$('mclr').onclick=()=>{clearF();rebuild(true);menuSubs()};
 /* a tap on the dark space around the menu closes it */
 pan.addEventListener('pointerdown',e=>{if(e.target===pan)menuClose()});
 
@@ -577,7 +578,7 @@ async function tracksFor(it){
 /* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
 function fromRelease(it,j){
   if(!it.img&&!it.lid&&j.images&&j.images[0])it.img=j.images[0].uri;
-  if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;if(!(it.g&&it.g.length)&&j.genres){it.g=j.genres;it.genres=[...it.g,...(it.s||[])].slice(0,4).join(', ')}
+  if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;if(!(it.g&&it.g.length)&&j.genres){it.g=j.genres;it.genres=[...it.g,...(it.s||[])].slice(0,4).join(', ');if(it.lid)filtLater()}
   if(!it.tracks){it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);if(it.lid)it.au=it.tracks.length?1:0}
   /* a shop's list only has small thumbnails: the record's own page has the full cover. It is swapped in once it has
      downloaded, so the sleeve never goes blank, and kept on this device so the next visit is sharp from the start */
@@ -589,7 +590,7 @@ async function relInfo(it){if(it.g&&it.g.length)return;if(!it.tracks)return trac
 function sharpen(it,u){if(it.big===u)return;const im=new Image();im.decoding='async';
   im.onload=()=>{it.img=it.big=u;els.forEach(e=>{if(list[+e.dataset.i]===it)e.firstChild.src=u})};im.src=u}
 /* shop records already looked up: full cover, tracks and styles, newest last, at most RELMAX */
-const RELKEY='rf-rel',RELMAX=1500;let relC={};try{relC=JSON.parse(localStorage.getItem(RELKEY)||'{}')||{}}catch(e){}
+const RELKEY='rf-rel',RELMAX=3000;let relC={};try{relC=JSON.parse(localStorage.getItem(RELKEY)||'{}')||{}}catch(e){}
 let relT=0;function keepRel(id,u,tr,s,g){if(!id)return;const k='r'+id;delete relC[k];
   relC[k]=[u,(tr||[]).map(t=>[t.id,t.title]),s||[],g||[]];const ks=Object.keys(relC);for(let n=ks.length-RELMAX;n>0;n--)delete relC[ks[n-1]];
   if(!relT)relT=setTimeout(()=>{relT=0;try{localStorage.setItem(RELKEY,JSON.stringify(relC))}catch(e){}},2000)}
@@ -618,12 +619,12 @@ async function play(i,t){
 /* the record in the middle gets its tracks ready once the carousel rests on it. In a shop (where the slow
    background crawl is off) the 3 records on each side follow, one every 1.5 s, so the next taps play at once;
    moving the carousel starts over from the new record */
-let pf,pfLast=0,pfDir=1;function prefetch(i){clearTimeout(pf);
+let pfAt=0,pf,pfLast=0,pfDir=1;function prefetch(i){clearTimeout(pf);
   /* in a shop the look-ahead follows the way you're swiping: the next 8 sleeves that way, then 3 behind */
   if(i!==pfLast)pfDir=i>pfLast?1:-1;pfLast=i;
   const near=which==='shop'?[0,1,2,3,4,5,6,7,8].map(n=>n*pfDir).concat([-1,-2,-3].map(n=>n*pfDir)):[0];let k=0;
   const step=()=>{while(k<near.length){const it=list[i+near[k++]];
-      if(it&&!it.tracks&&it.id&&signedIn()){tracksFor(it).then(()=>{pf=setTimeout(step,1100)}).catch(e=>{pf=setTimeout(step,/429/.test(e.message)?61000:1100)});return}}};
+      if(it&&!it.tracks&&it.id&&signedIn()){pfAt=Date.now();tracksFor(it).then(()=>{pf=setTimeout(step,1100)}).catch(e=>{pf=setTimeout(step,/429/.test(e.message)?61000:1100)});return}}};
   pf=setTimeout(step,which==='shop'?250:600)}
 /* pause always pauses whatever is sounding, even after swiping to another sleeve;
    the player's own state is trusted over our flag, since iPhone can drift from it */
@@ -866,13 +867,13 @@ function showHist(which){if(which)tab=which;cardBack=null;
 function jumpTo(p,t){close();
   const m=it=>p.id?(it.id===p.id||it.wid===p.id):it.title===p.title&&it.artist===p.artist;
   let i=list.findIndex(m);
-  if(i<0&&all.some(m)){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');rebuild(true);i=list.findIndex(m)}
+  if(i<0&&all.some(m)){clearF();rebuild(true);i=list.findIndex(m)}
   /* not in this list at all: it may be in the other one (Collection / Wantlist) */
-  if(i<0){const o=which==='coll'?'want':'coll',c=cached(o);if(c&&c.some(m)){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc(o);i=list.findIndex(m)}}
+  if(i<0){const o=which==='coll'?'want':'coll',c=cached(o);if(c&&c.some(m)){clearF();setSrc(o);i=list.findIndex(m)}}
   /* saved from a shop: open that shop and find it there once it has loaded */
   if(i<0&&p.shop&&!p.tried){p.tried=true;pendJump=p;
     if(p.shop!==shopU){shopU=p.shop;try{localStorage.setItem('rf-shopu',shopU)}catch(e){}if(which==='shop'){openShop(p.shop);np('Opening '+p.shop+'…');return}}
-    if(which!=='shop'){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc('shop')}
+    if(which!=='shop'){clearF();setSrc('shop')}
     i=list.findIndex(m);if(i<0){np('Opening '+p.shop+'…');return}pendJump=null}
   if(i>=0){target=i;play(i,t||0)}else np(p.shop?'That record isn’t for sale at '+p.shop+' any more.':'That record isn’t in your collection or wantlist.')}
 let pendJump=null;
@@ -1173,9 +1174,9 @@ function rebuild(keep){
   document.body.classList.toggle('welcome',all===samples);
   const pl=list[playIdx];
   const q=$('q').value.trim().toLowerCase(),s=$('sort').value,cur=list[Math.round(target)];
-  fillFilters();const fg=$('fg').value,fs=$('fs').value,fy=$('fy').value,fsh=$('fsh').value;
+  fillFilters();const fg=$('fg').value,fy=$('fy').value,fsh=$('fsh').value;
   const qw=fold(q).split(/\s+/).filter(Boolean);
-  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&(!fs||(it.s||[]).includes(fs))&&(!fy||String(it.year)===fy)&&(which!=='shop'||!fsh||(fsh==='new'?it.fresh:fsh==='audio'?it.au!==0:inWant(it))));
+  list=all.filter(it=>(!qw.length||(h=>qw.every(w=>h.includes(w)))(hay(it)))&&(!fg||(it.g||[]).includes(fg))&&hasSty(it)&&(!fy||String(it.year)===fy)&&(which!=='shop'||!fsh||(fsh==='new'?it.fresh:fsh==='audio'?it.au!==0:inWant(it))));
   const cmp=(a,b)=>a.localeCompare(b,undefined,{sensitivity:'base',numeric:true}),strip=a=>a.replace(/^the\s+/i,'');
   if(s==='artist')list.sort((a,b)=>cmp(strip(a.artist),strip(b.artist))||(a.year||0)-(b.year||0));
   else if(s==='title')list.sort((a,b)=>cmp(a.title,b.title));
@@ -1202,25 +1203,31 @@ function keepTl(it,j){if(!it.id)return;
   tl[it.id]=(j.tracklist||[]).filter(t=>t.type_!=='heading'&&t.title).map(t=>t.title).join(' / ');
   try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}
   const q=$('q').value.trim();if(q&&!list.includes(it)&&all.includes(it))rebuild(true);else tlNote()}
-const tlTodo=()=>all===samples||which==='shop'?[]:all.filter(it=>it.id&&!(it.id in tl));
+/* in a shop the list has no genres or styles either, so the crawl fetches each record's page for those (and the full
+   cover, audio and track names come along); it gives way to the look-ahead while you're swiping */
+const tlTodo=()=>all===samples?[]:which==='shop'?all.filter(it=>it.id&&!(it.g&&it.g.length)&&!it.rq):all.filter(it=>it.id&&!(it.id in tl));
 function tlNote(){const h=$('qhint'),n=all.filter(it=>it.id).length,left=tlTodo().length;
   h.hidden=!(left&&signedIn()&&location.protocol!=='file:');
-  if(!h.hidden)h.textContent='Track names ready for '+(n-left)+' of '+n+' records, the rest are on their way.'}
+  if(!h.hidden)h.textContent=which==='shop'?'Genres and styles ready for '+(n-left)+' of '+n+' records, the rest are on their way (about '+Math.max(1,Math.round(left*2/60))+' min).':'Track names ready for '+(n-left)+' of '+n+' records, the rest are on their way.'}
+/* new genres and styles have arrived: refresh the filter menus, and the list if a filter is on (at most every 4 s) */
+let fT=0;function filtLater(){if(fT)return;fT=setTimeout(()=>{fT=0;if($('fg').value||sty.size)rebuild(true);else fillFilters()},4000)}
 let tlT=0,tlBusy=false;
 function tlCrawl(ms){clearTimeout(tlT);tlT=setTimeout(tlStep,ms==null?3000:ms)}
 async function tlStep(){
   if(tlBusy||document.hidden||!signedIn()||location.protocol==='file:')return;
-  const it=tlTodo()[0];tlNote();if(!it)return;
-  tlBusy=true;let wait=2500;
+  const shop=which==='shop',it=tlTodo()[0];tlNote();if(!it)return;
+  if(shop&&Date.now()-pfAt<4000)return tlCrawl(2000);
+  tlBusy=true;let wait=shop?2000:2500;
   try{const r=await dget('/releases/'+it.id);
-    if(r.ok)fromRelease(it,await r.json());
-    else if(r.status===404){tl[it.id]='';try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}}
+    if(r.ok){fromRelease(it,await r.json());if(it.lid)it.rq=1}
+    else if(r.status===404){it.rq=1;tl[it.id]='';try{localStorage.setItem(TLKEY,JSON.stringify(tl))}catch(e){}}
     else wait=r.status===429?61000:30000}
   catch(e){wait=30000}
   tlBusy=false;tlCrawl(wait)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tlCrawl()});
 $('sort').onchange=()=>rebuild(true);
-['fg','fs','fy','fsh'].forEach(id=>$(id).onchange=()=>rebuild(true));
+['fg','fy','fsh'].forEach(id=>$(id).onchange=()=>rebuild(true));
+$('fs').onchange=()=>{const v=$('fs').value;if(v)sty.add(v);rebuild(true);menuSubs()};
 /* genre, style and year menus list only what the current list holds; style follows the chosen genre */
 function fillFilters(){
   $('fshw').hidden=which!=='shop';if(which==='shop'){const o=$('fsh').options,nn=all.filter(it=>it.fresh).length,nw=all.filter(inWant).length;
@@ -1231,8 +1238,16 @@ function fillFilters(){
     el.value=u.map(String).includes(v)?v:'';el.classList.toggle('on',!!el.value)};
   set('fg','Genre',all.flatMap(it=>it.g||[]));
   const fg=$('fg').value,inG=all.filter(it=>!fg||(it.g||[]).includes(fg));
-  set('fs','Style',inG.flatMap(it=>it.s||[]));
-  const fs=$('fs').value;set('fy','Year',inG.filter(it=>!fs||(it.s||[]).includes(fs)).map(it=>it.year),true)}
+  /* styles: several can be picked; a record shows when it has every one. The menu only offers styles that the records
+     still shown have, so each pick narrows the list instead of emptying it */
+  const allS=new Set(all.flatMap(it=>it.s||[]));[...sty].forEach(x=>{if(!allS.has(x))sty.delete(x)});
+  const inS=inG.filter(hasSty);set('fs',sty.size?'+ Style':'Style',inS.flatMap(it=>it.s||[]).filter(x=>!sty.has(x)));$('fs').value='';$('fs').classList.toggle('on',sty.size>0);
+  const ch=$('fsc');ch.textContent='';ch.hidden=!sty.size;
+  [...sty].forEach(x=>{const b=el('button','',x+' ×');b.type='button';b.setAttribute('aria-pressed','true');b.setAttribute('aria-label','Remove '+x);b.onclick=()=>{sty.delete(x);rebuild(true);menuSubs()};ch.appendChild(b)});
+  set('fy','Year',inS.map(it=>it.year),true)}
+const sty=new Set(),hasSty=it=>[...sty].every(x=>(it.s||[]).includes(x));
+/* clear search and every filter */
+function clearF(){$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');sty.clear()}
 
 /* Discogs (works when this file is opened from your own computer) */
 /* the status line sits on the menu's first page; in a shop it also shows right under the shop field, where you typed it */
@@ -1297,7 +1312,7 @@ function dugShop(u,n,loc){const now=Date.now(),k=shopK(u),l=jget(DUG,[]),o=l.fin
   jset(DUG,l);touch()}
 function undug(u){const k=shopK(u),d=jget(DKEY,{});d.s=d.s||{};d.s[k]=Date.now();jset(DKEY,d);jset(DUG,jget(DUG,[]).filter(x=>shopK(x.u)!==k));touch()}
 /* open a shop from anywhere (the Shops page): switch Browse to Shop if needed */
-function goShop(u){close();if(which!=='shop'){shopU=u;try{localStorage.setItem('rf-shopu',u)}catch(e){}$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');setSrc('shop')}else if(u!==shopU)openShop(u)}
+function goShop(u){close();if(which!=='shop'){shopU=u;try{localStorage.setItem('rf-shopu',u)}catch(e){}clearF();setSrc('shop')}else if(u!==shopU)openShop(u)}
 function shopsText(){return'Shops \u2013 exported '+dmy(Date.now())+'\n\n'+dug().map((x,i)=>(i+1)+'. '+x.u+(x.loc?' ('+x.loc+')':'')+'\n   Last dug '+dmy(x.t)+'\n   https://www.discogs.com/seller/'+encodeURIComponent(x.u)+'/profile\n   '+shopLink(x.u)).join('\n\n')}
 async function exportShops(b){const text=shopsText();
   if(navigator.share){try{await navigator.share({title:'Shops',text});return}catch(e){if(e.name==='AbortError')return}}
@@ -1309,7 +1324,7 @@ async function shareShop(b){const url=shopLink(shopU);
   if(navigator.share){try{await navigator.share({title:shopU+' on Sleeves',url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);b.textContent='Link copied \u2713'}catch(e){b.textContent='Couldn\u2019t copy'}
   setTimeout(()=>{b.textContent='Share link'},2000)}
-function openShop(v){shopU=v;try{localStorage.setItem('rf-shopu',v)}catch(e){}$('shopu').blur();$('q').value='';['fg','fs','fy','fsh'].forEach(id=>$(id).value='');
+function openShop(v){shopU=v;try{localStorage.setItem('rf-shopu',v)}catch(e){}$('shopu').blur();clearF();
   const c=cached('shop');all=c&&c.length?c:[];rebuild();shopUi();loadUser($('user').value.trim(),!!c)}
 function shopUi(){const on=which==='shop';$('shopf').hidden=!on;$('shopu').value=shopU;
   const ch=$('shops'),rs=recentShops();ch.hidden=!on||!(rs.length||shopU);ch.textContent='';
