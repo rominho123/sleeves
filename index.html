@@ -519,11 +519,22 @@ async function tracksFor(it){
   if(!r.ok)throw new Error('Discogs answered '+r.status+'.');fromRelease(it,await r.json());return it.tracks}
 /* one release page from Discogs fills in the cover, styles, videos and the track names that search uses */
 function fromRelease(it,j){
-  /* a shop's list only has small thumbnails: the record's own page has the full cover */
-  if((!it.img||it.lid)&&j.images&&j.images[0])it.img=j.images[0].uri;
+  if(!it.img&&!it.lid&&j.images&&j.images[0])it.img=j.images[0].uri;
   if(j.uri)it.url=j.uri;if(!(it.s&&it.s.length)&&j.styles)it.s=j.styles;
   if(!it.tracks){it.tracks=(j.videos||[]).map(v=>({id:((v.uri||'').match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1],title:v.title||''})).filter(t=>t.id);if(it.lid)it.au=it.tracks.length?1:0}
+  /* a shop's list only has small thumbnails: the record's own page has the full cover. It is swapped in once it has
+     downloaded, so the sleeve never goes blank, and kept on this device so the next visit is sharp from the start */
+  if(it.lid){const u=j.images&&j.images[0]&&j.images[0].uri||'';if(u)sharpen(it,u);keepRel(it.id,u,it.tracks,it.s)}
   keepTl(it,j)}
+function sharpen(it,u){if(it.big===u)return;const im=new Image();im.decoding='async';
+  im.onload=()=>{it.img=it.big=u;els.forEach(e=>{if(list[+e.dataset.i]===it)e.firstChild.src=u})};im.src=u}
+/* shop records already looked up: full cover, tracks and styles, newest last, at most RELMAX */
+const RELKEY='rf-rel',RELMAX=1500;let relC={};try{relC=JSON.parse(localStorage.getItem(RELKEY)||'{}')||{}}catch(e){}
+let relT=0;function keepRel(id,u,tr,s){if(!id)return;const k='r'+id;delete relC[k];
+  relC[k]=[u,(tr||[]).map(t=>[t.id,t.title]),s||[]];const ks=Object.keys(relC);for(let n=ks.length-RELMAX;n>0;n--)delete relC[ks[n-1]];
+  if(!relT)relT=setTimeout(()=>{relT=0;try{localStorage.setItem(RELKEY,JSON.stringify(relC))}catch(e){}},2000)}
+function fromRel(it){const c=relC['r'+it.id];if(!c)return it;
+  if(c[0])it.img=it.big=c[0];it.tracks=c[1].map(([id,title])=>({id,title}));it.au=it.tracks.length?1:0;if(c[2].length)it.s=c[2];return it}
 function startTrack(){const it=list[playIdx];pend={it,n:ti,tr:tracks[ti]};cur={rid:it.id||it.wid||0,title:it.title,artist:it.artist,img:it.img||'',s:it.s||[],n:ti+1,tr:tracks[ti].title||'',v:tracks[ti].id};$('padd').hidden=false;$('seek').hidden=false;np((ti+1)+'/'+tracks.length+'  '+tracks[ti].title);player.loadVideoById(tracks[ti].id);setPlaying(true)}
 async function play(i,t){
   const it=list[i];if(!it)return;queue=null;
@@ -547,11 +558,13 @@ async function play(i,t){
 /* the record in the middle gets its tracks ready once the carousel rests on it. In a shop (where the slow
    background crawl is off) the 3 records on each side follow, one every 1.5 s, so the next taps play at once;
    moving the carousel starts over from the new record */
-let pf;function prefetch(i){clearTimeout(pf);
-  const near=which==='shop'?[0,1,-1,2,-2,3,-3]:[0];let k=0;
+let pf,pfLast=0,pfDir=1;function prefetch(i){clearTimeout(pf);
+  /* in a shop the look-ahead follows the way you're swiping: the next 8 sleeves that way, then 3 behind */
+  if(i!==pfLast)pfDir=i>pfLast?1:-1;pfLast=i;
+  const near=which==='shop'?[0,1,2,3,4,5,6,7,8].map(n=>n*pfDir).concat([-1,-2,-3].map(n=>n*pfDir)):[0];let k=0;
   const step=()=>{while(k<near.length){const it=list[i+near[k++]];
-      if(it&&!it.tracks&&it.id&&signedIn()){tracksFor(it).then(()=>{if(it.lid)els.forEach(e=>e.dataset.i='-1')}).catch(()=>{});pf=setTimeout(step,1500);return}}};
-  pf=setTimeout(step,600)}
+      if(it&&!it.tracks&&it.id&&signedIn()){tracksFor(it).then(()=>{pf=setTimeout(step,1100)}).catch(e=>{pf=setTimeout(step,/429/.test(e.message)?61000:1100)});return}}};
+  pf=setTimeout(step,which==='shop'?250:600)}
 /* pause always pauses whatever is sounding, even after swiping to another sleeve;
    the player's own state is trusted over our flag, since iPhone can drift from it */
 function toggle(){const i=Math.round(pos);
@@ -1136,7 +1149,8 @@ let shopU='';try{shopU=localStorage.getItem('rf-shopu')||''}catch(e){}
 const money=p=>{try{return new Intl.NumberFormat(undefined,{style:'currency',currency:p.currency}).format(p.value)}catch(e){return p.value+' '+p.currency}};
 /* "Very Good Plus (VG+)" → "VG+" */
 const short=c=>{const m=String(c||'').match(/\(([^)]+)\)\s*$/);return m?m[1]:String(c||'')};
-const normListing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) - (.*?)(?: \((.*)\))?$/)||[];
+const normListing=l=>fromRel(listing(l));
+const listing=l=>{const r=l.release||{},m=(r.description||'').match(/^(.*?) - (.*?)(?: \((.*)\))?$/)||[];
   const artist=(r.artist||m[1]||'Unknown artist').replace(/\s\(\d+\)$/,''),posted=Date.parse(l.posted)||0;
   return{id:r.id,lid:l.id,title:r.title||m[2]||'Untitled',artist,year:r.year||0,format:r.format||m[3]||'',label:r.label||'',lb:[r.label,r.catalog_number].filter(Boolean).join(' '),
   genres:'',g:[],s:[],img:/spacer\.gif/.test(r.thumbnail||'')?'':(r.thumbnail||''),price:l.price?{value:+l.price.value,currency:l.price.currency}:null,cond:short(l.condition),sleeve:short(l.sleeve_condition),
@@ -1166,7 +1180,8 @@ async function setWant(it,on){const u=$('user').value.trim();if(!u||!signedIn())
 const shopName=v=>{v=v.trim();const m=v.match(/discogs\.com\/(?:[a-z]{2}\/)?(?:seller|user)\/([^\/?#]+)/i);return decodeURIComponent(m?m[1]:v.replace(/^@/,''))};
 let which='coll',seq=0;try{const k=localStorage.getItem('rf-src');if(k==='want'||k==='shop'&&localStorage.getItem('rf-shopu'))which=k}catch(e){}
 const cached=k=>{try{if(k==='shop'){const m=JSON.parse(localStorage.getItem('rf-shopm')||'null');
-    if(!m||m.u!==shopU||Date.now()-m.t>SHOPMAX)return null}
+    if(!m||m.u!==shopU||Date.now()-m.t>SHOPMAX)return null;
+    const a=JSON.parse(localStorage.getItem(SRC.shop.key)||'null');return a&&a.map(fromRel)}
   return JSON.parse(localStorage.getItem(SRC[k].key)||'null')}catch(e){return null}};
 /* the last shops opened, newest first, for a one-tap return */
 const recentShops=()=>{try{return JSON.parse(localStorage.getItem('rf-shops')||'[]')}catch(e){return[]}};
