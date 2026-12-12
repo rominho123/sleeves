@@ -494,7 +494,10 @@ function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
-    onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta()}
+    onStateChange:e=>{skipCheck();if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta();
+        /* a track that starts with the screen locked may be started muted by YouTube (iOS refuses sound for a new video
+           in a hidden page); ask for the sound back, which the silent sound may let iOS allow */
+        try{if(player.isMuted())player.unMute()}catch(x){}}
       /* a pause that comes while we're away (or is only delivered as we come back) isn't the listener's:
          keep wanting sound, and try once straight away in case iPhone lets it carry on */
       else if(e.data===2){if(!silOff&&want&&Date.now()-silAt<1500){silOff=true;sil.pause();player.playVideo();return}
@@ -502,13 +505,16 @@ function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
 /* the lock screen, Control Center, Apple Watch and AirPods talk to whichever player in the page is making sound. That is
    YouTube's, which only offers -10 s / +10 s and ignores a double tap. A silent, looping sound of Sleeves' own plays
    alongside it so that iOS hands those controls to Sleeves instead, with next / previous track. If iOS answers by
-   pausing YouTube (it allows one sound at a time on some versions), Sleeves drops the silent sound and plays on. */
-const sil=(()=>{const n=4000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+   pausing YouTube (it allows one sound at a time on some versions), Sleeves drops the silent sound and plays on.
+   It lasts a minute and isn't perfectly flat, since iOS leaves very short or empty sounds out of the controls. */
+const sil=(()=>{const n=8000*60,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
   w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
-  d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);
+  d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);for(let i=44;i<b.length;i+=4000)b[i]=129;
   const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');a.preload='auto';return a})();
 let silOff=false,silAt=0;
-function hold(){clearTimeout(silT);if(silOff||!sil.paused)return;silAt=Date.now();sil.play().catch(()=>{})}
+function hold(){clearTimeout(silT);if(silOff)return;silAt=Date.now();
+  /* iOS gives the controls to the sound that started last: start it again after YouTube's, even if it was running */
+  if(!sil.paused)sil.pause();sil.play().catch(()=>{})}
 /* on pause the silent sound keeps going for a while: with the screen locked, iOS only lets a page start sound again
    (YouTube's player, on play from the AirPods or lock screen) while that page is still sounding. After 15 minutes
    of pause it stops, and play is then done from the app */
@@ -536,12 +542,15 @@ let ownSeek=0;function seek(t,a){ownSeek=Date.now();if(player&&ready)player.seek
    show YouTube's own -10 s / +10 s buttons and never reach Sleeves. Sleeves watches for such a jump of about 10 s that it
    didn't make and turns it into previous / next track. (AirPods' double tap goes to YouTube's player too, which ignores it.) */
 let skW={t:0,at:0,v:''};
-setInterval(()=>{if(!player||!ready||!player.getCurrentTime)return;
+/* checked every 0.4 s and on every change YouTube reports: with the screen locked iOS may hold back timers,
+   but the player's own events (a skip makes it buffer, then play) still come through */
+function skipCheck(){if(!player||!ready||!player.getCurrentTime)return;
   const now=Date.now(),t=player.getCurrentTime()||0,v=vid(),st=player.getPlayerState(),w=skW;skW={t,at:now,v};
-  if(!w.at||v!==w.v||now-w.at>2500||now-ownSeek<2000||now-loadAt<3000)return;
+  if(!w.at||v!==w.v||now-w.at>600e3||now-ownSeek<2000||now-loadAt<3000)return;
   const ran=st===1?(now-w.at)/1000:0,d=t-(w.t+ran);
   /* back: a jump of about 10 s, or one that lands at the very start from a few seconds in, goes to the previous track */
-  if(d>7&&d<13)next();else if((d<-7&&d>-13)||(t<1&&w.t+ran>=2&&d<-1.5))prev(true)},400);
+  if(d>7&&d<13)next();else if((d<-7&&d>-13)||(t<1&&w.t+ran>=2&&d<-1.5))prev(true)}
+setInterval(skipCheck,400);
 /* iPad and iPhone Safari still zoom on a pinch even when the page asks them not to (touch-action already stops the
    double-tap zoom), so pinches never zoom the page */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
