@@ -487,7 +487,7 @@ let queue=null,qi=0,qname='',cur=null;
 let want=false,hidAt=0,away=null,loadAt=0;
 const PLAY='M8 5v14l11-7z',PAUSE='M7 5h4v14H7zM13 5h4v14h-4z';
 const np=t=>{$('np').textContent=t};
-function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
+function setPlaying(on){playing=on;want=on;on?hold():sil.pause();if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
@@ -495,13 +495,28 @@ function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
     onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta()}
       /* a pause that comes while we're away (or is only delivered as we come back) isn't the listener's:
          keep wanting sound, and try once straight away in case iPhone lets it carry on */
-      else if(e.data===2){if(away&&away.on){if(document.hidden&&Date.now()-hidAt<2000)setTimeout(()=>player.playVideo(),300)}else setPlaying(false)}}}})}
+      else if(e.data===2){if(!silOff&&want&&Date.now()-silAt<1500){silOff=true;sil.pause();player.playVideo();return}
+        if(away&&away.on){if(document.hidden&&Date.now()-hidAt<2000)setTimeout(()=>player.playVideo(),300)}else setPlaying(false)}}}})}
+/* the lock screen, Control Center, Apple Watch and AirPods talk to whichever player in the page is making sound. That is
+   YouTube's, which only offers -10 s / +10 s and ignores a double tap. A silent, looping sound of Sleeves' own plays
+   alongside it so that iOS hands those controls to Sleeves instead, with next / previous track. If iOS answers by
+   pausing YouTube (it allows one sound at a time on some versions), Sleeves drops the silent sound and plays on. */
+const sil=(()=>{const n=4000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>b[o+i]=c.charCodeAt(0));
+  w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
+  d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);
+  const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');a.preload='auto';return a})();
+let silOff=false,silAt=0;
+function hold(){if(silOff||!sil.paused)return;silAt=Date.now();sil.play().catch(()=>{})}
+/* iPhone only lets a page start a sound inside a tap: the first tap anywhere readies the silent sound */
+addEventListener('pointerup',function un(){removeEventListener('pointerup',un,true);if(sil.paused&&!playing)sil.play().then(()=>{if(!playing)sil.pause()}).catch(()=>{})},true);
 /* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
 function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
   try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
 if(navigator.mediaSession){const ms=navigator.mediaSession,h=(a,f)=>{try{ms.setActionHandler(a,f)}catch(e){}};
   h('play',()=>{if(player&&ready){player.playVideo();setPlaying(true)}});
   h('pause',()=>{if(player&&ready){player.pauseVideo();setPlaying(false)}});
+  /* no ±10 s buttons: with these cleared iOS shows previous / next track */
+  h('seekbackward',null);h('seekforward',null);
   h('nexttrack',()=>next());h('previoustrack',()=>prev());
   h('seekto',d=>{if(player&&ready&&d.seekTime!=null)seek(d.seekTime,true)})}
 /* every seek Sleeves makes itself goes through here, so the skip watcher below can tell it from one made by iOS */
