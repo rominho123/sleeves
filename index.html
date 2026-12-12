@@ -108,7 +108,17 @@ button,input,select{font:inherit;color:inherit}
 .prog i{position:absolute;left:0;top:8px;height:2px;width:0;background:#fff;border-radius:1px}
 .prog i::after{content:"";position:absolute;right:-5px;top:-4px;width:10px;height:10px;border-radius:50%;background:#fff;opacity:0;transition:opacity .15s}
 .prog:hover i::after,.prog.on i::after{opacity:1}
-#yt{position:fixed;left:-20px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+/* video cover: while a record plays, its sleeve turns into the YouTube player (never smaller than 200x200,
+   YouTube's minimum, and never hidden or covered). It rides the flow in the sleeve's place and turns back
+   into the sleeve when the music stops. Swiped further than one sleeve away, the video docks in a corner. */
+#ytw{position:absolute;left:50%;top:46%;width:var(--vw,200px);height:var(--vw,200px);margin:calc(var(--vw,200px)/-2) 0 0 calc(var(--vw,200px)/-2);transform-style:preserve-3d;will-change:transform;visibility:hidden;pointer-events:none;z-index:1}
+#ytw.on{visibility:visible;pointer-events:auto}
+#ytw .vf{width:100%;height:100%;background:#000;-webkit-box-reflect:below 1px linear-gradient(transparent 55%,#ffffff55)}
+#ytw.on .vf{animation:vflip .45s cubic-bezier(.2,.8,.2,1) both}
+#ytw.dock .vf{border-radius:10px;overflow:hidden;-webkit-box-reflect:unset;box-shadow:0 8px 30px #000c}
+#ytw iframe,#yt{display:block;width:100%;height:100%;border:0}
+@keyframes vflip{from{transform:rotateY(90deg)}to{transform:none}}
+.cv.vid img{visibility:hidden}
 /* welcome: first launch, before Discogs is connected */
 .wel{display:none;text-align:center;padding:0 24px calc(18px + env(safe-area-inset-bottom));flex-direction:column;align-items:center;gap:6px}
 body.welcome .wel{display:flex;animation:rise 1.2s .2s cubic-bezier(.2,.8,.2,1) both}
@@ -306,12 +316,11 @@ body.welcome.wl .stage{opacity:0}
   </div>
   <footer id="mfoot" hidden><button type="button" class="exp" id="mshow">Show records</button></footer>
 </div></div>
-<div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."></div>
+<div class="stage" id="stage" tabindex="0" aria-label="Album covers. Use left and right arrow keys."><div id="ytw"><div class="vf"><div id="yt"></div></div></div></div>
 <div class="cap" aria-live="polite"><div class="t" id="ct"></div><div class="a" id="ca"></div><div class="m" id="cm"></div></div>
 <div class="player"><button class="pb" id="pprev" aria-label="Previous track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6 6h2v12H6zM20 6v12l-10-6z"/></svg></button><button class="pb main" id="pplay" aria-label="Play"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg></button><button class="pb" id="pnext" aria-label="Next track"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M16 6h2v12h-2zM4 6v12l10-6z"/></svg></button></div>
 <div class="npr"><div class="np" id="np"></div><button class="padd" id="padd" aria-label="Add this track to a playlist" hidden>+</button></div><div class="seek" id="seek" hidden><span id="tc">0:00</span><div class="prog" id="prog" role="slider" aria-label="Track position"><i id="bar"></i></div><span id="tl">0:00</span></div>
 <div class="wel" id="wel"><h1>Sleeves</h1><p>Browser and player for your Discogs collection (and Wantlist)</p><button type="button" id="wconnect">Connect with Discogs</button><label><input type="checkbox" id="wkeep" checked> Remember on this device</label><div class="msg" id="wmsg" aria-live="polite"></div></div>
-<div id="yt"></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true"><div class="card" id="card"></div></div>
 <script type="application/json" id="snapshot">[]</script>
 <script>
@@ -394,7 +403,25 @@ function layout(){
     el.style.zIndex=1000-Math.round(ad*10);
     el.style.setProperty('--sh',Math.min(.75,Math.max(0,ad-.3)*.12).toFixed(3));
     el.style.opacity=ad>HALF-1?Math.max(0,HALF-ad):1;
+    el.classList.toggle('vid',vidOn&&idx===playIdx&&ad<1.5);
   }
+  vidCover();
+}
+/* the video cover (see #ytw): shown while the player is playing or buffering */
+let vidOn=false;const ytw=$('ytw');
+function vidCover(){
+  const st=player&&ready&&player.getPlayerState?player.getPlayerState():-1,on=!!cur&&(playing||st===1||st===3);
+  if(on!==vidOn){vidOn=on;ytw.classList.toggle('on',on)}
+  if(!on)return;
+  const d=playIdx>=0?playIdx-pos:Infinity,ad=Math.abs(d);
+  /* next to the centre it stays in the flow, drawn above the other sleeves so nothing covers it */
+  if(ad<1.5){const t=Math.max(-1,Math.min(1,d)),x=t*cw*.7+(d-t)*cw*.2,rot=-t*72,z=-Math.abs(t)*cw*.5;
+    ytw.classList.remove('dock');ytw.style.setProperty('--vw',Math.max(200,cw)+'px');
+    ytw.style.transform=`translateX(${x}px) translateZ(${z}px) rotateY(${rot}deg)`;ytw.style.zIndex=2000}
+  else{/* swiped further away (or a playlist track not in this list): dock top-left at 200x200 (the ⋯ button is top-right) */
+    ytw.classList.add('dock');ytw.style.setProperty('--vw','200px');
+    const x=112-stage.clientWidth/2,y=112-stage.clientHeight*.46;
+    ytw.style.transform=`translate(${x}px,${y}px)`;ytw.style.zIndex=2000}
 }
 let shown=-1;
 function caption(){
@@ -482,7 +509,7 @@ const np=t=>{$('np').textContent=t};
 function setPlaying(on){playing=on;want=on;if(navigator.mediaSession)navigator.mediaSession.playbackState=on?'playing':'paused';$('pplay').querySelector('path').setAttribute('d',on?PAUSE:PLAY);$('pplay').setAttribute('aria-label',on?'Pause':'Play');mini()}
 function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT.Player)return res();window.onYouTubeIframeAPIReady=res;const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>rej(0);document.head.appendChild(s);setTimeout(()=>rej(0),10000)});ytP.catch(()=>{ytP=null});return ytP}
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
-  player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
+  player=new YT.Player('yt',{width:'100%',height:'100%',playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
     onStateChange:e=>{if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta()}
       /* a pause that comes while we're away (or is only delivered as we come back) isn't the listener's:
