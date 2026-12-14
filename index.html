@@ -604,7 +604,9 @@ function dbg(st){if(!DBG)return;if(st!=null){const t=player&&player.getCurrentTi
     /* test buttons: when a song is stuck after an ad, each tries one way to start it; the log shows what happened */
     const bar=document.createElement('div');bar.style.cssText='position:fixed;left:6px;top:8px;z-index:99;display:flex;gap:6px';
     const T=[['A play',()=>player.playVideo()],['B muted',()=>{player.mute();player.playVideo();const u=()=>{if(player.getPlayerState()===1){player.unMute();dbgL.push('B unmuted')}else if(++n<20)setTimeout(u,300)};let n=0;setTimeout(u,300)}],
-      ['C seek',()=>{player.seekTo(Math.max(0,player.getCurrentTime()||0),true);player.playVideo()}],['D reload',()=>player.loadVideoById(vid(),0)]];
+      ['C seek',()=>{player.seekTo(Math.max(0,player.getCurrentTime()||0),true);player.playVideo()}],['D reload',()=>player.loadVideoById(vid(),0)],
+      /* E shows YouTube's player itself, full size, so we can see what it shows after the ad (a button, a message, an error) */
+      ['E show',()=>{const f=player.getIframe();f.style.cssText='position:fixed;right:10px;bottom:10px;left:auto;top:auto;width:480px;height:270px;opacity:1;pointer-events:auto;z-index:98';player.setSize(480,270)}]];
     T.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.style.cssText='font:12px ui-monospace,monospace;padding:6px 10px;background:#143;color:#9f9;border:1px solid #9f9;border-radius:6px';
       b.onclick=e=>{e.stopPropagation();dbgL.push(new Date().toTimeString().slice(3,8)+' tap '+l);try{f()}catch(x){dbgL.push('err '+x.message)}};bar.appendChild(b)});document.body.appendChild(bar)}
   let a='';try{a='st '+player.getPlayerState()+'  t '+(player.getCurrentTime()||0).toFixed(1)+'  len '+Math.round(player.getDuration()||0)+'  vid '+vid()+'  muted '+player.isMuted()}catch(e){a='no player'}
