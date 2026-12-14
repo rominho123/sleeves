@@ -528,7 +528,7 @@ function loadYT(){if(ytP)return ytP;ytP=new Promise((res,rej)=>{if(window.YT&&YT
 function ensurePlayer(){if(player||!window.YT||!YT.Player)return;
   player=new YT.Player('yt',{width:1,height:1,playerVars:{playsinline:1,rel:0,iv_load_policy:3,origin:location.origin,widget_referrer:location.href},events:{onReady:()=>{ready=true},
     onError:e=>{errs++;if(errs>=(queue?queue.length:tracks.length)){setPlaying(false);np('YouTube refused to play this record (error '+e.data+').');errs=0}else next(true)},
-    onStateChange:e=>{skipCheck();if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta();
+    onStateChange:e=>{dbg(e.data);skipCheck();if(e.data===0)next(true);else if(e.data===1){errs=0;setPlaying(true);logPlay();meta();
         /* a track that starts with the screen locked may be started muted by YouTube (iOS refuses sound for a new video
            in a hidden page); ask for the sound back, which the silent sound may let iOS allow */
         try{if(player.isMuted())player.unMute()}catch(x){}}
@@ -545,7 +545,8 @@ const sil=(()=>{const n=8000*60,b=new Uint8Array(44+n),d=new DataView(b.buffer),
   w(0,'RIFF');d.setUint32(4,36+n,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);
   d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,'data');d.setUint32(40,n,true);b.fill(128,44);for(let i=44;i<b.length;i+=4000)b[i]=129;
   const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;a.setAttribute('playsinline','');a.preload='auto';return a})();
-let silOff=false,silAt=0;
+/* ?nosil turns the silent sound off, to test whether it is what stops a song from starting after a YouTube ad */
+let silOff=/[?&]nosil\b/.test(location.search),silAt=0;
 function hold(){clearTimeout(silT);if(silOff)return;silAt=Date.now();
   /* iOS gives the controls to the sound that started last: start it again after YouTube's, even if it was running */
   /* but never while the app is in the background or locked: there iOS won't let a page start a sound again, so pausing
@@ -560,7 +561,7 @@ let silT=0;function letGo(){clearTimeout(silT);silT=setTimeout(()=>{if(!playing)
 function resume(){if(!player||!ready)return;player.playVideo();setPlaying(true);
   [700,1600].forEach(ms=>setTimeout(()=>{if(want&&player.getPlayerState()!==1&&player.getPlayerState()!==3)player.playVideo()},ms))}
 /* iPhone only lets a page start a sound inside a tap: the first tap anywhere readies the silent sound */
-addEventListener('pointerup',function un(){removeEventListener('pointerup',un,true);if(sil.paused&&!playing)sil.play().then(()=>{if(!playing)sil.pause()}).catch(()=>{})},true);
+addEventListener('pointerup',function un(){removeEventListener('pointerup',un,true);if(!silOff&&sil.paused&&!playing)sil.play().then(()=>{if(!playing)sil.pause()}).catch(()=>{})},true);
 /* lock screen / Control Center: show the track and sleeve, and route the buttons to the app's player */
 function meta(){const ms=navigator.mediaSession;if(!ms||!cur||!window.MediaMetadata)return;
   try{ms.metadata=new MediaMetadata({title:cur.tr||cur.title,artist:cur.artist||'',album:cur.title||'',artwork:cur.img?[{src:cur.img,sizes:'600x600',type:'image/jpeg'}]:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]})}catch(e){}}
@@ -592,6 +593,16 @@ function skipCheck(){if(!player||!ready||!player.getCurrentTime)return;
   /* back: a jump of about 10 s, or one that lands at the very start from a few seconds in, goes to the previous track */
   if(d>7&&d<13)next();else if((d<-7&&d>-13)||(t<1&&w.t+ran>=2&&d<-1.5))prev(true)}
 setInterval(skipCheck,400);
+/* ?debug shows what YouTube's player reports (state, time, length, video) and its last state changes, to find out
+   why a song doesn't start after an ad on iPad / iPhone. States: -1 unstarted, 0 ended, 1 playing, 2 paused,
+   3 buffering, 5 cued */
+const DBG=/[?&]debug\b/.test(location.search);let dbgL=[],dbgBox=null;
+function dbg(st){if(!DBG)return;if(st!=null){const t=player&&player.getCurrentTime?Math.round(player.getCurrentTime()):'';
+    dbgL.push(new Date().toTimeString().slice(3,8)+' '+st+' @'+t);dbgL=dbgL.slice(-8)}
+  if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;left:6px;top:40px;z-index:99;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbgBox)}
+  let a='';try{a='st '+player.getPlayerState()+'  t '+(player.getCurrentTime()||0).toFixed(1)+'  len '+Math.round(player.getDuration()||0)+'  vid '+vid()+'  muted '+player.isMuted()}catch(e){a='no player'}
+  dbgBox.textContent=a+'\nwant '+want+'  sil '+(silOff?'off':sil.paused?'paused':'on')+'\n'+dbgL.join('\n')}
+if(DBG)setInterval(()=>dbg(),500);
 /* iPad and iPhone Safari still zoom on a pinch even when the page asks them not to (touch-action already stops the
    double-tap zoom), so pinches never zoom the page */
 ['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));
