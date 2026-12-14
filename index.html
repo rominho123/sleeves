@@ -598,8 +598,15 @@ setInterval(skipCheck,400);
    3 buffering, 5 cued */
 const DBG=/[?&]debug\b/.test(location.search);let dbgL=[],dbgBox=null;
 function dbg(st){if(!DBG)return;if(st!=null){const t=player&&player.getCurrentTime?Math.round(player.getCurrentTime()):'';
-    dbgL.push(new Date().toTimeString().slice(3,8)+' '+st+' @'+t);dbgL=dbgL.slice(-8)}
-  if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;left:6px;top:40px;z-index:99;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbgBox)}
+    dbgL.push(new Date().toTimeString().slice(3,8)+' '+st+' @'+t);}
+  dbgL=dbgL.slice(-10)
+  if(!dbgBox){dbgBox=document.createElement('pre');dbgBox.style.cssText='position:fixed;left:6px;top:40px;z-index:99;margin:0;padding:6px 8px;background:rgba(0,0,0,.75);color:#9f9;font:11px/1.35 ui-monospace,monospace;pointer-events:none;white-space:pre';document.body.appendChild(dbgBox);
+    /* test buttons: when a song is stuck after an ad, each tries one way to start it; the log shows what happened */
+    const bar=document.createElement('div');bar.style.cssText='position:fixed;left:6px;top:8px;z-index:99;display:flex;gap:6px';
+    const T=[['A play',()=>player.playVideo()],['B muted',()=>{player.mute();player.playVideo();const u=()=>{if(player.getPlayerState()===1){player.unMute();dbgL.push('B unmuted')}else if(++n<20)setTimeout(u,300)};let n=0;setTimeout(u,300)}],
+      ['C seek',()=>{player.seekTo(Math.max(0,player.getCurrentTime()||0),true);player.playVideo()}],['D reload',()=>player.loadVideoById(vid(),0)]];
+    T.forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.style.cssText='font:12px ui-monospace,monospace;padding:6px 10px;background:#143;color:#9f9;border:1px solid #9f9;border-radius:6px';
+      b.onclick=e=>{e.stopPropagation();dbgL.push(new Date().toTimeString().slice(3,8)+' tap '+l);try{f()}catch(x){dbgL.push('err '+x.message)}};bar.appendChild(b)});document.body.appendChild(bar)}
   let a='';try{a='st '+player.getPlayerState()+'  t '+(player.getCurrentTime()||0).toFixed(1)+'  len '+Math.round(player.getDuration()||0)+'  vid '+vid()+'  muted '+player.isMuted()}catch(e){a='no player'}
   dbgBox.textContent=a+'\nwant '+want+'  sil '+(silOff?'off':sil.paused?'paused':'on')+'\n'+dbgL.join('\n')}
 if(DBG)setInterval(()=>dbg(),500);
