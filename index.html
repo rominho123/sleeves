@@ -578,13 +578,17 @@ let ownSeek=0;function seek(t,a){ownSeek=Date.now();if(player&&ready)player.seek
 /* on iPhone the sound comes from YouTube's player inside the page, so the lock screen, Control Center and Apple Watch
    show YouTube's own -10 s / +10 s buttons and never reach Sleeves. Sleeves watches for such a jump of about 10 s that it
    didn't make and turns it into previous / next track. (AirPods' double tap goes to YouTube's player too, which ignores it.) */
-let skW={t:0,at:0,v:''};
+let skW={t:0,at:0,v:'',du:0};
 /* checked every 0.4 s and on every change YouTube reports: with the screen locked iOS may hold back timers,
    but the player's own events (a skip makes it buffer, then play) still come through */
 function skipCheck(){if(!player||!ready||!player.getCurrentTime)return;
-  const now=Date.now(),t=player.getCurrentTime()||0,v=vid(),st=player.getPlayerState(),w=skW;skW={t,at:now,v};
+  const now=Date.now(),t=player.getCurrentTime()||0,v=vid(),st=player.getPlayerState(),du=Math.round(player.getDuration&&player.getDuration()||0),w=skW;skW={t,at:now,v,du};
   if(!w.at||v!==w.v||now-w.at>600e3||now-ownSeek<2000||now-loadAt<3000)return;
+  /* a YouTube ad plays first under the song's own id, and when it ends the time drops back to 0. That is not a skip:
+     the length changing (ad to song) or a drop to the start soon after the track loaded is left alone */
+  if(w.du&&du&&w.du!==du)return;
   const ran=st===1?(now-w.at)/1000:0,d=t-(w.t+ran);
+  if(d<0&&t<2&&now-loadAt<75e3)return;
   /* back: a jump of about 10 s, or one that lands at the very start from a few seconds in, goes to the previous track */
   if(d>7&&d<13)next();else if((d<-7&&d>-13)||(t<1&&w.t+ran>=2&&d<-1.5))prev(true)}
 setInterval(skipCheck,400);
